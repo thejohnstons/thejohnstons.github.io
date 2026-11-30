@@ -877,11 +877,20 @@ async function loadTodos(){
       try{
         const end = new Date(now); end.setHours(23,59,59,999);
         const lists = (await gfetch('https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100', tok)).items || [];
-        for(const l of lists){
-          const tasks = (await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&maxResults=100&dueMax=${encodeURIComponent(end.toISOString())}`, tok)).items || [];
-          tasks.filter(x=>x.due && x.title).forEach(x=>{ const d=x.due.slice(0,10); items.push({src:'Google Tasks', text:x.title, sub: d===t ? 'Due today' : 'Overdue', done:false, notes:x.notes||'', act:{k:'gtask', list:l.id, id:x.id}}); });
-        }
-      }catch(e){ gBanner = 'Couldn’t reach Google Tasks just now.'; }
+        let failed = 0;
+        // read every list (all pages, not just the first 100 tasks); one list having a problem doesn't hide the others
+        await Promise.all(lists.map(async l => {
+          try{
+            let pageToken = '', guard = 0;
+            do{
+              const r = await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&maxResults=100&dueMax=${encodeURIComponent(end.toISOString())}${pageToken ? '&pageToken='+encodeURIComponent(pageToken) : ''}`, tok);
+              (r.items || []).filter(x=>x.due && x.title && x.status !== 'completed').forEach(x=>{ const d=x.due.slice(0,10); items.push({src:'Google Tasks', text:x.title, sub: d===t ? 'Due today' : 'Overdue', done:false, notes:x.notes||'', act:{k:'gtask', list:l.id, id:x.id}}); });
+              pageToken = r.nextPageToken || '';
+            } while(pageToken && ++guard < 10);
+          }catch(e){ failed++; if(e.code === 401) throw e; }
+        }));
+        if(failed) gBanner = `Couldn’t read ${failed} of your Google task lists just now. Pull down or reopen to try again.`;
+      }catch(e){ gBanner = e.code === 401 ? 'Google needs a quick refresh to show your Google Tasks (it times out after about an hour).' : 'Couldn’t reach Google Tasks just now.'; }
     } else gBanner = localStorage.getItem('jd-cal-token') ? 'Google needs a quick refresh to show your Google Tasks (it times out after about an hour).' : 'Connect Google to see your Google Tasks here.';
   }
   const order = {'Google Tasks':0, Workout:1, Repeating:2, Kitchen:3, Kids:4, Home:5, Someday:6, Garden:7};
