@@ -873,7 +873,7 @@ async function loadTodos(){
   }
   (todo ? todo.docs : []).forEach(d=>{ const v=d.data(); if(!v.done || Date.now()-v.done < 12*3600000) items.push({src:'Someday', text:v.text, sub:'Someday list · soon', done:!!v.done, notes:v.notes||'', links:v.links||[], photos:(v.photos||[]).length, act:{k:'todo', id:d.id}}); });
   // Garden: this week's and this month's jobs
-  const [gt, gw, gm, gy] = await Promise.all([safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_tasks'))), safeGet(()=>getDoc(hh('garden_meta','week'))), safeGet(()=>getDoc(hh('garden_meta','month'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_yearly')))]);
+  const [gt, gw, gm, gy, gp] = await Promise.all([safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_tasks'))), safeGet(()=>getDoc(hh('garden_meta','week'))), safeGet(()=>getDoc(hh('garden_meta','month'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_yearly'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_plan')))]);
   const monday = (()=>{ const x=new Date(now); x.setDate(x.getDate()-((x.getDay()+6)%7)); return isoDate(x); })();
   const wDone = gw && gw.exists() && gw.data().week===monday ? (gw.data().done||{}) : {};
   (gt ? gt.docs : []).sort((a,b)=>(a.data().order||0)-(b.data().order||0)).forEach(d=>{ const v=d.data(); items.push({src:'Garden', text:v.job, sub:['This week', v.where, v.often].filter(Boolean).join(' · '), done:!!wDone[d.id], act:{k:'gweek', id:d.id}}); });
@@ -882,6 +882,8 @@ async function loadTodos(){
     SEASON[now.getMonth()][2].forEach(([kind,text],i)=>items.push({src:'Garden', text:`${kind}: ${text}`, sub:'This month', done:!!(mm.done||{})['j'+i], act:{k:'gmonth', key:'j'+i}}));
     (mm.extra||[]).forEach((text,i)=>items.push({src:'Garden', text, sub:'This month', done:!!(mm.done||{})['x'+i], act:{k:'gmonth', key:'x'+i}}));
     (gy ? gy.docs : []).filter(d=>+d.data().month===now.getMonth()+1).forEach(d=>{ const v=d.data(); items.push({src:'Garden', text:`${v.kind?v.kind+': ':''}${v.text}`, sub:'This month · every year', done:!!(mm.done||{})['y'+d.id], act:{k:'gmonth', key:'y'+d.id}}); });
+    // Garden plan: one-off jobs from their month until ticked
+    (gp ? gp.docs : []).map(d=>({id:d.id, ...d.data()})).filter(v=>v.when && v.when<=mk && (!v.done || v.doneMonth===mk)).sort((a,b)=>a.when.localeCompare(b.when)).forEach(v=>items.push({src:'Garden', text:`${v.kind?v.kind+': ':''}${v.text}`, sub: v.when<mk ? 'Garden plan · carried over' : 'Garden plan', done:!!v.done, act:{k:'gplan', id:v.id}}));
   }
   // Move well: today's workout (private)
   try{
@@ -958,6 +960,7 @@ async function tickTodo(n){
       if(on) done[a.id]=true; else delete done[a.id]; await setDoc(hh('garden_meta','week'), {week:wk, done}); }
     else if(a.k==='gmonth'){ const mk=t.slice(0,7); const d = await getDoc(hh('garden_meta','month')); const m = d.exists() && d.data().month===mk ? d.data() : {month:mk, done:{}, extra:[]};
       const done={...(m.done||{})}; if(on) done[a.key]=true; else delete done[a.key]; await setDoc(hh('garden_meta','month'), {month:mk, done, extra:m.extra||[]}); }
+    else if(a.k==='gplan'){ await setDoc(hh('garden_plan', a.id), on ? {done:true, doneMonth:t.slice(0,7)} : {done:false, doneMonth:''}, {merge:true}); }
     else if(a.k==='gtask'){ const tok=savedToken(); if(!tok) throw new Error('no token');
       await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(a.list)}/tasks/${encodeURIComponent(a.id)}`, tok, {method:'PATCH', body: JSON.stringify(on ? {status:'completed'} : {status:'needsAction', completed:null})}); }
   }catch(e){ it.done = !on; showTodos({items: todoItems, note:'Couldn’t save that tick. Check the internet connection and try again.'}); }
