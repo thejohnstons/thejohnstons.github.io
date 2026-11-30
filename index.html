@@ -741,22 +741,47 @@ async function loadEvents(){
   catch(e){ if(e.code===401){ clearToken(); paintCal({status:'needConnect'}); } else paintCal({error:"Couldn't reach Google Calendar just now."}); }
 }
 let tokenClient = null;
+/* Home screen apps on iPhone often lose Google's sign-in popup, so there we go to Google's page
+   in the same window and come straight back (the token arrives in the address bar's #). */
+const standalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+function connectByRedirect(forceConsent){
+  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  u.search = new URLSearchParams({client_id: CAL_CLIENT_ID, redirect_uri: location.origin + '/', response_type: 'token', scope: CAL_SCOPE,
+    include_granted_scopes: 'true', prompt: forceConsent ? 'consent' : 'none', login_hint: (user && user.email) || '', state: 'dash-google'}).toString();
+  location.href = u.toString();
+}
+(function takeTokenFromRedirect(){
+  if(!location.hash || !/access_token=/.test(location.hash)) {
+    if(/error=(interaction_required|consent_required|login_required)/.test(location.hash) && /state=dash-google/.test(location.hash)){ history.replaceState(null, '', location.pathname); setTimeout(() => connectByRedirect(true), 50); }
+    return;
+  }
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(h.get('state') !== 'dash-google') return;
+  saveToken(h.get('access_token'), +h.get('expires_in') || 3600, decodeURIComponent(h.get('scope') || ''));
+  history.replaceState(null, '', location.pathname);
+})();
 function connectCalendar(){
   if(!CAL_CLIENT_ID){ paintCal({status:'notSetUp'}); return; }
+  // Ask Google to show its permission screen again if the last connection didn't include Google Tasks
+  const t = (() => { try{ return JSON.parse(localStorage.getItem('jd-cal-token')||'null'); }catch(e){ return null; } })();
+  const needConsent = !!(t && t.scope && !/auth\/tasks/.test(t.scope));
+  if(standalone()){ connectByRedirect(needConsent); return; }
   if(!(window.google && google.accounts && google.accounts.oauth2)){ paintCal({error:'Google is still loading. Try again in a moment.'}); return; }
   if(!tokenClient){
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: CAL_CLIENT_ID, scope: CAL_SCOPE,
       callback: async resp=>{
         if(resp.error){ paintCal({error:"Calendar wasn't connected. Please try again."}); return; }
-        saveToken(resp.access_token, +resp.expires_in, resp.scope); loadTodos();
+        saveToken(resp.access_token, +resp.expires_in, resp.scope);
+        if(!/auth\/tasks/.test(resp.scope || '')) todoState.gBanner = 'Google didn’t include permission for Google Tasks. Tap Refresh Google and make sure “Google Tasks” is ticked.';
+        loadTodos();
         paintCal({status:'loading', error:''});
         try{ const fresh = await fetchEvents(resp.access_token); paintCal({status:'ready', ...fresh}); }
         catch(e){ paintCal({status:'needConnect', error:"Couldn't load the calendar. Please try again."}); }
       }
     });
   }
-  tokenClient.requestAccessToken({prompt:'', hint: user && user.email || undefined});
+  tokenClient.requestAccessToken({prompt: needConsent ? 'consent' : '', hint: user && user.email || undefined, include_granted_scopes: true});
 }
 let calList = null;
 function pickerHtml(){
@@ -883,7 +908,7 @@ async function loadTodos(){
           try{
             let pageToken = '', guard = 0;
             do{
-              const r = await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&maxResults=100&dueMax=${encodeURIComponent(end.toISOString())}${pageToken ? '&pageToken='+encodeURIComponent(pageToken) : ''}`, tok);
+              const r = await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&showAssigned=true&maxResults=100&dueMax=${encodeURIComponent(end.toISOString())}${pageToken ? '&pageToken='+encodeURIComponent(pageToken) : ''}`, tok);
               (r.items || []).filter(x=>x.due && x.title && x.status !== 'completed').forEach(x=>{ const d=x.due.slice(0,10); items.push({src:'Google Tasks', text:x.title, sub: d===t ? 'Due today' : 'Overdue', done:false, notes:x.notes||'', act:{k:'gtask', list:l.id, id:x.id}}); });
               pageToken = r.nextPageToken || '';
             } while(pageToken && ++guard < 10);
