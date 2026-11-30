@@ -404,7 +404,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -502,6 +502,82 @@ async function applyUpdateB(){
   b.set(doc(db, ...base(), 'garden_meta', UPDATE_B.id), {at:Date.now()});
   await b.commit();
 }
+/* ---------------- Third November 2026 update (from the Garden chat, 21 Nov) ----------------
+   Seedlings are up: statuses move on, the front bed seeds are added, the astilbe comes off
+   (it wasn't planted), and each sown plant gets thinning and pinching notes. Only changes
+   things still as the app left them, so anything Thea edited herself stays. */
+const THIN = {
+  zinnia:'Thin to about 25–30 cm apart (first to half that once they have 2 true leaves). Pinch out the growing tip above the 3rd or 4th pair of leaves when about 20–30 cm tall for a bushier plant with more, longer stems.',
+  scab:'Thin to about 25–30 cm apart. Pinch the tip when about 15–20 cm tall (3–4 pairs of leaves) to get more flowering stems.',
+  straw:'Thin to about 25–30 cm apart. Pinch the tip once about 20 cm tall to make it branch.',
+  gyp:'Thin to about 15–20 cm apart. No pinching needed: sow another batch in 3–4 weeks for a longer supply.',
+  dahliaSeed:'Thin to about 30–45 cm apart. Pinch the centre tip above the 3rd or 4th pair of leaves when about 30 cm tall for a bushier plant.',
+  dahliaPot:'In this pot, thin to the 1 strongest seedling (2 at most). Pinch the centre tip above the 3rd or 4th pair of leaves when about 30 cm tall.',
+  fever:'Thin to 3–5 strong seedlings in the pot (about 25 cm apart). Pinch the tips once about 15 cm tall for bushier plants.',
+  fama:'Thin to the 2–3 strongest seedlings per pot. A light pinch at about 15 cm helps it branch; it flowers mainly from its second season.',
+  chives:'Little thinning needed: chives grow happily in a clump. Just snip off any very crowded or weak bits, and keep cutting the leaves to use.',
+  snow:'Thin to the 1–2 strongest seedlings: it grows a long taproot and doesn’t like being moved later. Plants spread about 45–60 cm.'
+};
+const THIN_HOW = ' Thin by snipping extras at soil level with scissors rather than pulling, so the roots you keep aren’t disturbed.';
+const UPDATE_C = {
+  id:'update-2026-11c',
+  add: [
+    {id:'w01', name:'Zinnia', variety:'Benary’s Giant', spot:'FB', type:'Annual', status:'Seedlings', from:12, to:4, colour:'#F08A6A', planted:'About 5 November 2026 (direct-sown)', sun:'Full sun', picking:'Pick when the stem is stiff just below the flower (the “wiggle test”)', vase:'About 7–10 days', notes:THIN.zinnia+THIN_HOW},
+    {id:'w02', name:'Annual scabiosa', variety:'Snowmaiden, Summer Fruits, Salmon Rose', spot:'FB', type:'Annual', status:'Seedlings', from:12, to:4, colour:'#E7A3B6', planted:'About 5 November 2026 (direct-sown)', sun:'Full sun', picking:'Pick when the flowers are about a third open', vase:'About 5–7 days', notes:THIN.scab+THIN_HOW},
+    {id:'w03', name:'Strawflower', variety:'Silvery Rose', spot:'FB', type:'Annual', status:'Seedlings', from:12, to:4, colour:'#E9C3C3', planted:'About 5 November 2026 (direct-sown)', sun:'Full sun', picking:'Pick when the outer petals have opened but the centre is still closed (they also dry beautifully)', vase:'About 10 days, or dry them', notes:THIN.straw+THIN_HOW},
+    {id:'w04', name:'Baby’s breath', variety:'Covent Garden (annual)', spot:'FB', type:'Annual', status:'Seedlings', from:12, to:2, colour:'#F4F1EA', planted:'About 5 November 2026 (direct-sown)', sun:'Full sun', picking:'Pick when about half the tiny flowers are open', vase:'About 7 days', notes:THIN.gyp+THIN_HOW},
+    {id:'w05', name:'Dahlia', variety:'gifted seeds', spot:'FB', type:'Tuber', status:'Seedlings', from:1, to:4, colour:'#E7A15C', planted:'About 5 November 2026 (direct-sown)', sun:'Full sun', picking:'Pick when the flowers are almost fully open', vase:'About 5 days', notes:'Seed-grown dahlias can be any colour: a lovely surprise. '+THIN.dahliaSeed+THIN_HOW}
+  ],
+  // plants to move on: match by name and spot; only if the status is still what the app set
+  status: [['Gypsophila','MB'],['Scabiosa','P3'],['Scabiosa','P4'],['Feverfew','P1'],['Chives','P5'],['Dahlia','P2']],
+  notes: {'Gypsophila|MB':THIN.snow, 'Scabiosa|P3':THIN.fama, 'Scabiosa|P4':THIN.fama, 'Feverfew|P1':THIN.fever, 'Chives|P5':THIN.chives, 'Dahlia|P2':THIN.dahliaPot}
+};
+function updateCItems(){
+  const names = new Set(S.plants.map(p=>(p.name+'|'+(p.spot||'')+'|'+(p.variety||'')).toLowerCase()));
+  const add = UPDATE_C.add.filter(p => !names.has((p.name+'|'+p.spot+'|'+p.variety).toLowerCase()));
+  const change = [];
+  S.plants.forEach(p => {
+    const key = p.name+'|'+(p.spot||'');
+    const match = UPDATE_C.status.some(([n,sp]) => p.name===n && p.spot===sp);
+    if(!match) return;
+    const upd = {...p};
+    if(['Sown','Wish list'].includes(p.status)) upd.status = 'Seedlings';
+    if(p.name==='Dahlia' && p.spot==='P2' && /^Planned for this big pot/.test(p.notes||'')){ upd.notes = ''; upd.planted = '5 November 2026 (sown in the pot)'; }
+    const tip = UPDATE_C.notes[key];
+    if(tip && !(upd.notes||'').includes(tip.slice(0,30))) upd.notes = ((upd.notes||'').trim() ? upd.notes.trim()+' ' : '') + tip + THIN_HOW;
+    if(JSON.stringify(upd) !== JSON.stringify(p)) change.push(upd);
+  });
+  // the astilbe was never planted: remove it only if it's still the app's untouched wish-list entry
+  const drop = S.plants.filter(p => p.name==='Astilbe' && p.spot==='FD' && p.status==='Wish list');
+  return {add, change, drop};
+}
+async function applyUpdateC(){
+  if(S.demo){ const u=updateCItems(); S.plants.push(...u.add); u.change.forEach(x=>{ const i=S.plants.findIndex(y=>y.id===x.id); if(i>=0) S.plants[i]=x; }); S.plants = S.plants.filter(p=>!u.drop.includes(p)); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_C.id));
+  if(mark.exists()) return;
+  const u = updateCItems(), b = writeBatch(db);
+  u.add.forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  u.change.forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  u.drop.forEach(p=>b.delete(docRef('plants',p.id)));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_C.id), {at:Date.now()});
+  await b.commit();
+}
+/* ---------------- Fourth update (Garden chat, late Nov 2026): the 5 pre-ordered chrysanthemums ---------------- */
+const PREORDER = 'Pre-ordered from Eumundi Roses on 22 October 2026, going in the front garden. Change the status to Growing once it’s planted.';
+const UPDATE_D = { id:'update-2026-11d', add:[
+  {id:'x01', name:'Chrysanthemum', variety:'Kelvin Rose (pom-pom spray)', spot:'FB', type:'Perennial', status:'Wish list', from:3, to:5, colour:'#E9A3B8', sun:'Full sun', picking:'Cut when most flowers on the spray are open', vase:'About 2 weeks', notes:PREORDER},
+  {id:'x02', name:'Chrysanthemum', variety:'Falls Sulphure (pom-pom spray)', spot:'FB', type:'Perennial', status:'Wish list', from:3, to:5, colour:'#E9D45A', sun:'Full sun', picking:'Cut when most flowers on the spray are open', vase:'About 2 weeks', notes:PREORDER},
+  {id:'x03', name:'Chrysanthemum', variety:'Falls Daysend (pom-pom spray)', spot:'FB', type:'Perennial', status:'Wish list', from:3, to:5, colour:'#D98A55', sun:'Full sun', picking:'Cut when most flowers on the spray are open', vase:'About 2 weeks', notes:PREORDER},
+  {id:'x04', name:'Chrysanthemum', variety:'Seatons Lily (large decorative)', spot:'FB', type:'Perennial', status:'Wish list', from:3, to:5, colour:'#F2EBDD', sun:'Full sun', picking:'Cut when the bloom is almost fully open', vase:'About 2 weeks', notes:PREORDER},
+  {id:'x05', name:'Chrysanthemum', variety:'Seatons Flirtation (large decorative)', spot:'FB', type:'Perennial', status:'Wish list', from:3, to:5, colour:'#E7A1C0', sun:'Full sun', picking:'Cut when the bloom is almost fully open', vase:'About 2 weeks', notes:PREORDER}
+]};
+async function applyUpdateD(){
+  const have = new Set(S.plants.map(p => (p.name+'|'+(p.variety||'')).toLowerCase()));
+  const add = UPDATE_D.add.filter(p => !have.has((p.name+'|'+p.variety).toLowerCase()));
+  if(S.demo){ S.plants.push(...add); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_D.id)); if(mark.exists()) return;
+  const b = writeBatch(db); add.forEach(({id,...r}) => b.set(docRef('plants', id), r)); b.set(doc(db, ...base(), 'garden_meta', UPDATE_D.id), {at:Date.now()}); await b.commit();
+}
 function updateItems(){
   const names = new Set(S.plants.map(p=>(p.name+'|'+(p.spot||'')).toLowerCase()));
   return {
@@ -531,7 +607,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */
