@@ -404,7 +404,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -741,6 +741,36 @@ async function applyUpdateE(){
   await b.commit();
 }
 
+
+/* ---------------- December 2026 update, part 2: the back hedge to hydrangeas ----------------
+   Buying and planting hydrangeas in place of the back box hedge, with the jobs around it.
+   Runs once; skips any job already in the plan. */
+const UPDATE_F = {
+  id:'update-2026-12b',
+  oldText:'Remove the back box hedge and plant hydrangeas while they’re dormant',
+  plan: [
+    ['2027-03','Plan','Back hedge: measure its length and work out how many hydrangeas fit (about 1 m apart); choose the variety and colour'],
+    ['2027-05','Buy','Buy or order the hydrangeas for the back hedge (dormant plants come into nurseries over winter)'],
+    ['2027-06','Care','Pull out the back box hedge, dig out as many roots as you can, and dig plenty of compost into the bed'],
+    ['2027-07','Plant','Plant the back hydrangeas about 1 m apart, water them in well and mulch, keeping mulch off the stems'],
+    ['2027-08','Care','New back hydrangeas: don’t prune them this first winter, just remove any dead wood'],
+    ['2027-09','Feed','New back hydrangeas: first slow-release feed as the leaves open'],
+    ['2027-11','Care','New back hydrangeas: water deeply 2–3 times a week through their first summer, and shade them on heatwave days']
+  ]
+};
+async function applyUpdateF(){
+  const have = new Set((S.plan||[]).map(x=>String(x.text).toLowerCase()));
+  const add = UPDATE_F.plan.map(([when,kind,text],i)=>({id:'pf'+String(i+1).padStart(2,'0'), when, kind, text})).filter(x=>!have.has(x.text.toLowerCase()));
+  const old = (S.plan||[]).filter(x=>x.text===UPDATE_F.oldText && !x.done);
+  if(S.demo){ S.plan = S.plan.filter(x=>!old.includes(x)); S.plan.push(...add); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_F.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  add.forEach(({id,...r})=>b.set(docRef('plan',id), r));
+  old.forEach(x=>b.delete(docRef('plan',x.id)));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_F.id), {at:Date.now()});
+  await b.commit();
+}
+
 function updateItems(){
   const names = new Set(S.plants.map(p=>(p.name+'|'+(p.spot||'')).toLowerCase()));
   return {
@@ -770,7 +800,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[]; S.plan=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */
