@@ -253,6 +253,7 @@
   .style-pick{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
   .style-pick button[aria-pressed="true"]{text-decoration:none;font-weight:700;color:inherit;cursor:default}
 .gbanner{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#E8F0FE;color:#1F3B66;border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:14px}.gbanner button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;background:#1F3B66;color:#fff;cursor:pointer}
+.gstale{font-size:13.5px;opacity:.75;margin:2px 0 10px} .linkbtn{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -587,7 +588,8 @@ function showTodos(st){
   const srcs = ['All', ...Object.keys(SRC_STYLE).filter(k=>items.some(i=>i.src===k))];
   fl.innerHTML = srcs.map(k=>`<button aria-pressed="${filter===k}" onclick="DASH.todoFilter('${k}')">${esc(k)}${k!=='All'?` (${items.filter(i=>i.src===k && !i.done).length})`:''}</button>`).join('');
   const shown = items.filter(i=>(filter==='All' || i.src===filter) && (!i.done || todoState.showDone || i.justDone));
-  const gb = todoState.gBanner ? `<div class="gbanner" role="status"><span>🔄 ${esc(todoState.gBanner)}</span><button onclick="DASH.connectCalendar()">Refresh Google</button></div>` : '';
+  const gb = todoState.gBanner ? `<div class="gbanner" role="status"><span>🔄 ${esc(todoState.gBanner)}</span><button onclick="DASH.connectCalendar()">Refresh Google</button></div>`
+    : todoState.gStale ? `<p class="gstale" role="status">🔄 ${esc(todoState.gStale)} · <button class="linkbtn" onclick="DASH.connectCalendar()">refresh</button>${localStorage.getItem('jd-redirect-ok') ? '' : ` · <button class="linkbtn" onclick="DASH.setupAutoGoogle()">turn on automatic refresh</button>`}</p>` : '';
   const left = items.filter(i=>!i.done).length, done = items.filter(i=>i.done).length;
   ct.textContent = items.length ? `${left} left${done?` · ${done} done`:''}` : '';
   list.className = 'todo-list';
@@ -752,20 +754,31 @@ function connectByRedirect(forceConsent){
 }
 (function takeTokenFromRedirect(){
   if(!location.hash || !/access_token=/.test(location.hash)) {
-    if(/error=(interaction_required|consent_required|login_required)/.test(location.hash) && /state=dash-google/.test(location.hash)){ history.replaceState(null, '', location.pathname); setTimeout(() => connectByRedirect(true), 50); }
+    if(/state=dash-google/.test(location.hash) && /error=/.test(location.hash)){
+      const auto = Date.now() - (+localStorage.getItem('jd-auto-try') || 0) < 120000;
+      history.replaceState(null, '', location.pathname);
+      if(!auto && /error=(interaction_required|consent_required|login_required)/.test(location.hash)) setTimeout(() => connectByRedirect(true), 50);
+    }
     return;
   }
   const h = new URLSearchParams(location.hash.slice(1));
   if(h.get('state') !== 'dash-google') return;
   saveToken(h.get('access_token'), +h.get('expires_in') || 3600, decodeURIComponent(h.get('scope') || ''));
+  try{ localStorage.setItem('jd-redirect-ok', '1'); }catch(e){}
   history.replaceState(null, '', location.pathname);
 })();
+function setupAutoGoogle(){
+  if(!confirm('Automatic refresh needs Nathan’s one-time Google Cloud step first (adding https://thejohnstons.github.io/ as a redirect address). Has that been done?')) return;
+  connectByRedirect(true);
+}
 function connectCalendar(){
   if(!CAL_CLIENT_ID){ paintCal({status:'notSetUp'}); return; }
   // Ask Google to show its permission screen again if the last connection didn't include Google Tasks
   const t = (() => { try{ return JSON.parse(localStorage.getItem('jd-cal-token')||'null'); }catch(e){ return null; } })();
   const needConsent = !!(t && t.scope && !/auth\/tasks/.test(t.scope));
-  if(standalone()){ connectByRedirect(needConsent); return; }
+  // Only use the full-page Google redirect once it's been proven to work (after "turn on automatic refresh").
+  // Until the redirect address is set up in Google Cloud, the pop-up is the one that works.
+  if(standalone() && localStorage.getItem('jd-redirect-ok')){ connectByRedirect(needConsent); return; }
   if(!(window.google && google.accounts && google.accounts.oauth2)){ paintCal({error:'Google is still loading. Try again in a moment.'}); return; }
   if(!tokenClient){
     tokenClient = google.accounts.oauth2.initTokenClient({
@@ -897,7 +910,8 @@ async function loadTodos(){
     }
   }catch(e){}
   // Google Tasks due today or overdue
-  let note = '', gBanner = '';
+  let note = '', gBanner = ''; todoState.gStale = '';
+  const gItems = [], gPush = it => { items.push(it); gItems.push(it); };
   if(CAL_CLIENT_ID){
     const tok = tokenHasTasks() ? savedToken() : null;
     if(tok){
@@ -911,14 +925,25 @@ async function loadTodos(){
             let pageToken = '', guard = 0;
             do{
               const r = await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&showAssigned=true&maxResults=100&dueMax=${encodeURIComponent(end.toISOString())}${pageToken ? '&pageToken='+encodeURIComponent(pageToken) : ''}`, tok);
-              (r.items || []).filter(x=>x.due && x.title && x.status !== 'completed').forEach(x=>{ const d=x.due.slice(0,10); items.push({src:'Google Tasks', text:x.title, sub: d===t ? 'Due today' : 'Overdue', done:false, notes:x.notes||'', act:{k:'gtask', list:l.id, id:x.id}}); });
+              (r.items || []).filter(x=>x.due && x.title && x.status !== 'completed').forEach(x=>{ const d=x.due.slice(0,10); gPush({src:'Google Tasks', text:x.title, sub: d===t ? 'Due today' : 'Overdue', done:false, notes:x.notes||'', act:{k:'gtask', list:l.id, id:x.id}}); });
               pageToken = r.nextPageToken || '';
             } while(pageToken && ++guard < 10);
           }catch(e){ failed++; if(e.code === 401) throw e; }
         }));
         if(failed) gBanner = `Couldn’t read ${failed} of your Google task lists just now. Pull down or reopen to try again.`;
+        else try{ localStorage.setItem('jd-gtasks-cache', JSON.stringify({at:Date.now(), day:t, items:gItems})); }catch(e){}
       }catch(e){ gBanner = e.code === 401 ? 'Google needs a quick refresh to show your Google Tasks (it times out after about an hour).' : 'Couldn’t reach Google Tasks just now.'; }
-    } else gBanner = localStorage.getItem('jd-cal-token') ? 'Google needs a quick refresh to show your Google Tasks (it times out after about an hour).' : 'Connect Google to see your Google Tasks here.';
+    } else {
+      let cache = null; try{ cache = JSON.parse(localStorage.getItem('jd-gtasks-cache')||'null'); }catch(e){}
+      if(cache && cache.items){
+        cache.items.forEach(it => items.push({...it, sub: it.sub==='Due today' && cache.day !== t ? 'Overdue' : it.sub}));
+        const when = new Date(cache.at), sameDay = when.toDateString() === new Date().toDateString();
+        todoState.gStale = `Google Tasks as of ${sameDay ? '' : when.toLocaleDateString('en-AU',{weekday:'short'}) + ' '}${when.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}`;
+      } else gBanner = localStorage.getItem('jd-cal-token') ? 'Tap below to bring in your Google Tasks.' : 'Connect Google to see your Google Tasks here.';
+      // Automatic refresh (a quick hop to Google and back) once it's been set up, at most every 45 minutes
+      try{ const last = +localStorage.getItem('jd-auto-try') || 0;
+        if(localStorage.getItem('jd-redirect-ok') && Date.now() - last > 45*60000 && !document.hidden){ localStorage.setItem('jd-auto-try', String(Date.now())); connectByRedirect(false); } }catch(e){}
+    }
   }
   const order = {'Google Tasks':0, Workout:1, Repeating:2, Kitchen:3, Kids:4, Home:5, Someday:6, Garden:7};
   items.sort((a,b)=>(a.done-b.done) || order[a.src]-order[b.src]);
@@ -961,7 +986,7 @@ async function tickTodo(n){
     else if(a.k==='gmonth'){ const mk=t.slice(0,7); const d = await getDoc(hh('garden_meta','month')); const m = d.exists() && d.data().month===mk ? d.data() : {month:mk, done:{}, extra:[]};
       const done={...(m.done||{})}; if(on) done[a.key]=true; else delete done[a.key]; await setDoc(hh('garden_meta','month'), {month:mk, done, extra:m.extra||[]}); }
     else if(a.k==='gplan'){ await setDoc(hh('garden_plan', a.id), on ? {done:true, doneMonth:t.slice(0,7)} : {done:false, doneMonth:''}, {merge:true}); }
-    else if(a.k==='gtask'){ const tok=savedToken(); if(!tok) throw new Error('no token');
+    else if(a.k==='gtask'){ const tok=savedToken(); if(!tok){ it.done = !on; showTodos({items: todoItems, note:'Google needs a quick refresh before it can tick that off.'}); connectCalendar(); return; }
       await gfetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(a.list)}/tasks/${encodeURIComponent(a.id)}`, tok, {method:'PATCH', body: JSON.stringify(on ? {status:'completed'} : {status:'needsAction', completed:null})}); }
   }catch(e){ it.done = !on; showTodos({items: todoItems, note:'Couldn’t save that tick. Check the internet connection and try again.'}); }
 }
@@ -1006,7 +1031,7 @@ window.DASH = {
     catch(e){ showTodos({note:'Couldn’t move them. Check the database rules include the private section (Nathan’s guide, Part A).'}); return; }
     loadTodos(); },
   toggleTodo(n){ const o={...todoState.open}; o[n]=!o[n]; showTodos({open:o}); },
-  connectCalendar, toggleCalendarPicker, saveCalendars
+  connectCalendar, setupAutoGoogle, toggleCalendarPicker, saveCalendars
 };
 getRedirectResult(auth).catch(()=>{});
 onAuthStateChanged(auth, u=>{

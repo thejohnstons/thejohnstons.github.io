@@ -404,7 +404,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -771,6 +771,105 @@ async function applyUpdateF(){
   await b.commit();
 }
 
+/* ---------------- December 2026 update, part 3: buying and early planting ----------------
+   Adds the buying jobs for the autumn perennials, an optional "plant now" job for the ones that
+   can go in this summer, and points the annual bed jobs at the raised bed plans. Runs once. */
+const UPDATE_G = {
+  id:'update-2026-12c',
+  replace: [
+    ['Choose or build the annual raised bed, and order raised-bed soil mix', ['2027-02','Plant','Build the annual raised bed (3 m × 0.6 m × 42 cm) from the Annual Raised Bed Plans, paint it white, and order about 0.7 m³ of raised-bed soil mix']],
+    ['Set up the annual bed and fill it with raised-bed soil mix', ['2027-03','Plant','Set the annual bed in place, line the inside walls, lay cardboard on the base, and fill it with the soil mix']]
+  ],
+  plan: [
+    ['2026-12','Plant','Optional, if you find them potted: plant echinacea, Fama scabiosa, and the trough Pink Mist and alstroemeria now (plant in the evening, water daily for 2–3 weeks)'],
+    ['2027-03','Buy','Buy lavender, a fresh billy button, Scabiosa Pink Mist and a compact alstroemeria for autumn planting (skip any already planted)']
+  ]
+};
+async function applyUpdateG(){
+  const have = new Set((S.plan||[]).map(x=>String(x.text).toLowerCase()));
+  const add = UPDATE_G.plan.map(([when,kind,text],i)=>({id:'pg'+String(i+1).padStart(2,'0'), when, kind, text})).filter(x=>!have.has(x.text.toLowerCase()));
+  const swaps = [];
+  UPDATE_G.replace.forEach(([oldText,[when,kind,text]])=>{
+    if(have.has(text.toLowerCase())) return;
+    const old = (S.plan||[]).find(x=>x.text===oldText && !x.done);
+    if(old) swaps.push({...old, when, kind, text});
+  });
+  if(S.demo){ swaps.forEach(x=>{ const i=S.plan.findIndex(y=>y.id===x.id); if(i>=0) S.plan[i]=x; }); S.plan.push(...add); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_G.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  add.forEach(({id,...r})=>b.set(docRef('plan',id), r));
+  swaps.forEach(({id,...r})=>b.set(docRef('plan',id), r));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_G.id), {at:Date.now()});
+  await b.commit();
+}
+
+/* ---------------- December 2026 update, part 4: raised beds and the street tree ----------------
+   The annual bed sits on the tiles (slatted base on packers, no cardboard), a planned veggie bed spot
+   in the back garden, creeping thyme in the street tree square with steel edging to keep the TifTuf out.
+   Runs once. Matches the annual bed jobs by either their original or their part-3 wording. */
+const UPDATE_H = {
+  id:'update-2026-12d',
+  abNote:'Raised bed on the tiles in front of the bay window: 3 m × 0.6 m, about 48 cm high, slatted fabric-lined base on 20 mm packers, 10–15 cm out from the wall with the weep holes clear. The only annual spot. Autumn: ranunculus, anemone, stock. Late spring: zinnias, cosmos, lisianthus.',
+  spots: [
+    {id:'VB', code:'VB', name:'Veggie beds', area:'back', kind:'planned', note:'Raised veggie beds, open bottom straight onto the soil, posts set in the ground, no rocks. Size and timing to decide.', order:24},
+    {id:'ST', code:'ST', name:'Street tree', area:'front', kind:'bed', note:'Tree square around the council street tree on the front verge. Full sun. TifTuf lawn surrounds it: steel edging keeps the runners out.', order:1.95}
+  ],
+  replace: [
+    [['Build the annual raised bed (3 m × 0.6 m × 42 cm) from the Annual Raised Bed Plans, paint it white, and order about 0.7 m³ of raised-bed soil mix','Choose or build the annual raised bed, and order raised-bed soil mix'],
+      ['2027-02','Plant','Build the annual raised bed for the tiles (slatted base, packers) from the Annual Raised Bed Plans, paint it white, and order about 0.7 m³ of raised-bed soil mix']],
+    [['Set the annual bed in place, line the inside walls, lay cardboard on the base, and fill it with the soil mix','Set up the annual bed and fill it with raised-bed soil mix'],
+      ['2027-03','Plant','Set the annual bed on its packers 10–15 cm out from the wall with the weep holes clear, line the walls and base, and fill it with the soil mix']]
+  ],
+  plan: [
+    ['2026-12','Buy','Buy galvanised or Corten-look steel garden edging, 100–150 mm high, enough for the outside of the street tree square plus extra for corners and joins (not plastic roll edging)'],
+    ['2026-12','Plant','Street tree: put the steel edging in hard against the outside of the brick border. Slice a slot 12–15 cm deep with a flat spade, tap the edging in with a rubber mallet, leaving 1–2 cm above the soil. Don’t cut any root thicker than a thumb (set the edging shallower or notch it there), and don’t widen or dig into the square: it’s a council tree'],
+    ['2026-12','Care','Street tree: once the edging is in, pull out the TifTuf runners already inside the border'],
+    ['2027-08','Plan','Veggie beds: decide the size and number (no wider than about 1.2 m)'],
+    ['2027-08','Plant','Veggie beds: fork over the ground, add gypsum if it’s clay, then build the beds with an open bottom and posts set into the soil (see the Annual Raised Bed Plans)'],
+    ['2027-08','Plant','Veggie beds: fill with veggie mix and compost. No rocks in the beds: use them for the paths instead']
+  ],
+  plant: {id:'y15', name:'Creeping thyme', variety:'purple-flowering, around the street tree', spot:'ST', type:'Perennial', status:'Growing', from:10, to:1, colour:'#B39DDB',
+    sun:'Full sun', water:'Keep it watered through its first summer so it fills in thickly (bare gaps let the couch in); after that it needs little',
+    picking:'', vase:'',
+    notes:'Planted December 2026 in the tree square around the council street tree. TifTuf (a hybrid couch) surrounds the square and will out-compete the thyme if it’s left: it spreads by runners on top and rhizomes underneath. Steel edging keeps it out. The thyme gets a break in winter when the TifTuf goes dormant.',
+    care:{spring:'Pull any couch runners while they’re small', summer:'Water through its first summer; trim lightly after flowering', autumn:'Pull any couch runners that sneak in', winter:'Little to do: the TifTuf is dormant, so it’s easy to spot runners'}},
+  tasks: [{id:'t-h01', job:'Trim the TifTuf runners along the tree square edging (whipper snipper or shears)', where:'Street tree', often:'Monthly, October–April', order:10}],
+  diary: [{id:'d-h01', date:'2026-12-05', spots:['ST'], text:'Planted purple creeping thyme in the tree square around the street tree.'}]
+};
+function updateHItems(){
+  const planHave = new Set((S.plan||[]).map(x=>String(x.text).toLowerCase()));
+  const stSpot = S.spots.find(x=>x.code==='ST' || /street tree|verge/i.test(x.name||''));
+  const stCode = stSpot ? stSpot.code : 'ST';
+  const spots = UPDATE_H.spots.filter(sp=>!(sp.code==='ST' && stSpot) && !S.spots.some(x=>x.code===sp.code));
+  const ab = S.spots.find(x=>x.code==='AB'), spotChange = ab && ab.note !== UPDATE_H.abNote ? [{...ab, note:UPDATE_H.abNote}] : [];
+  const swaps = [];
+  UPDATE_H.replace.forEach(([olds,[when,kind,text]])=>{
+    if(planHave.has(text.toLowerCase())) return;
+    const old = (S.plan||[]).find(x=>olds.includes(x.text) && !x.done);
+    if(old) swaps.push({...old, when, kind, text});
+  });
+  const plan = UPDATE_H.plan.map(([when,kind,text],i)=>({id:'ph'+String(i+1).padStart(2,'0'), when, kind, text})).filter(x=>!planHave.has(x.text.toLowerCase()));
+  const plants = S.plants.some(x=>/creeping thyme/i.test(x.name||'')) ? [] : [{...UPDATE_H.plant, spot:stCode}];
+  const tasks = UPDATE_H.tasks.filter(t=>!S.tasks.some(x=>String(x.job).toLowerCase()===t.job.toLowerCase())).map(t=>({...t, where: stSpot ? stSpot.name : t.where}));
+  const diary = UPDATE_H.diary.filter(d=>!S.diary.some(x=>x.id===d.id)).map(d=>({...d, spots:[stCode]}));
+  return {spots, spotChange, swaps, plan, plants, tasks, diary};
+}
+async function applyUpdateH(){
+  const u = updateHItems();
+  if(S.demo){ S.spots.push(...u.spots); u.spotChange.forEach(x=>{ const i=S.spots.findIndex(y=>y.id===x.id); if(i>=0) S.spots[i]=x; });
+    u.swaps.forEach(x=>{ const i=S.plan.findIndex(y=>y.id===x.id); if(i>=0) S.plan[i]=x; });
+    S.plan.push(...u.plan); S.plants.push(...u.plants); S.tasks.push(...u.tasks); S.diary.push(...u.diary); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_H.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  [...u.spots, ...u.spotChange].forEach(({id,...r})=>b.set(docRef('spots',id), r));
+  [...u.swaps, ...u.plan].forEach(({id,...r})=>b.set(docRef('plan',id), r));
+  u.plants.forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  u.tasks.forEach(({id,...r})=>b.set(docRef('tasks',id), r));
+  u.diary.forEach(({id,...r})=>b.set(docRef('diary',id), r));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_H.id), {at:Date.now()});
+  await b.commit();
+}
+
 function updateItems(){
   const names = new Set(S.plants.map(p=>(p.name+'|'+(p.spot||'')).toLowerCase()));
   return {
@@ -800,7 +899,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[]; S.plan=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */
