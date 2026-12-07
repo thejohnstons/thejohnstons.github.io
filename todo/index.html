@@ -38,6 +38,8 @@
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border-radius:28px;padding:8px;box-shadow:0 3px 0 var(--line)}
   .bar input{flex:1 1 260px;min-width:0;border:0;background:transparent;min-height:44px;padding:0 14px;font-size:16px}
   .bar input:focus{outline:none}
+  .bar input[type=date]{flex:0 0 auto;width:auto;min-height:40px;border-radius:999px;background:var(--sand);font-size:14px;font-weight:700;padding:0 12px;color:var(--ink)}
+  [data-style="green"] .bar input[type=date]{border-radius:0;background:#ECE7DD}
   .bar select{border:0;border-radius:999px;padding:8px 12px;font-weight:700;font-size:14px;min-height:40px;background:var(--sand)}
   .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--cream);font-weight:700}
   .cats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -63,6 +65,12 @@
   .card.done .t{text-decoration:line-through;color:var(--muted)}
   .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
   .meta .tm{font-size:13px;font-weight:600;color:var(--muted)}
+  .meta .due{font-size:13px;font-weight:700;color:var(--ink);background:#F4E3C8;border-radius:999px;padding:2px 10px}
+  .meta .due.late{background:#D9563A;color:#F8F1E6} .meta .due.today{background:#F6B7AB}
+  .upnext{background:var(--card);border-radius:18px;padding:12px 16px;margin-top:22px}
+  .upnext h2{margin:0 0 4px} .upnext .u{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+  .upnext .u:first-of-type{border-top:0} .upnext .u small{display:block;color:var(--muted);font-size:12.5px}
+  .dates{display:flex;gap:10px;flex-wrap:wrap} .dates label{flex:1 1 160px}
   .age{margin:6px 0 0;font-size:12px;color:#A08572}
   .xtra{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .lnk{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--ink);background:var(--sand);border-radius:999px;padding:3px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -112,6 +120,7 @@
   [data-style="green"] .modal{border-radius:0;background:#F7F5F1}
   [data-style="green"] .in{border-radius:0;border-width:1px}
   [data-style="green"] .msg{border-radius:0;background:#ECE7DD}
+  [data-style="green"] .upnext{border-radius:0;border:1px solid #CFC9BC;background:none} [data-style="green"] .meta .due{border-radius:0;background:#ECE7DD;color:#1F2420} [data-style="green"] .meta .due.late{background:#4F5E43;color:#F7F5F1}
   .style-btn{text-decoration:underline;text-underline-offset:3px}
   .style-btn[aria-pressed="true"]{text-decoration:none;font-weight:800;cursor:default}
 .mk.add{opacity:.6;font-weight:600}
@@ -166,6 +175,19 @@ function ago(ms){
   if(d<60) return `added ${Math.round(d/7)} weeks ago`; const m=Math.round(d/30.4); return m<12 ? `added ${m} month${m===1?'':'s'} ago` : `added over a year ago`;
 }
 const timeLabel = k => (TIMES.find(t=>t[0]===k)||['',''])[1];
+/* ---------- Due dates and repeating tasks ---------- */
+const REPEATS = [['','Doesn’t repeat'],['daily','Every day'],['weekly','Every week'],['fortnightly','Every 2 weeks'],['monthly','Every month'],['quarterly','Every 3 months'],['6monthly','Every 6 months'],['yearly','Every year']];
+const repLabel = k => (REPEATS.find(r=>r[0]===k)||['',''])[1];
+const today = () => F.isoDate(new Date());
+const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+function stepDate(iso, rep, anchor){ const d = pd(iso), day = anchor || d.getDate();
+  if(rep==='daily') d.setDate(d.getDate()+1); else if(rep==='weekly') d.setDate(d.getDate()+7); else if(rep==='fortnightly') d.setDate(d.getDate()+14);
+  else { const m = {monthly:1, quarterly:3, '6monthly':6, yearly:12}[rep] || 12; d.setDate(1); d.setMonth(d.getMonth()+m); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth()+1, 0).getDate())); }
+  return F.isoDate(d); }
+// the next due date after today (catches up if a few were missed)
+function nextAfterToday(iso, rep){ const a = +iso.slice(8,10); let n = stepDate(iso, rep, a), k = 0; while(n <= today() && k++ < 1000) n = stepDate(n, rep, a); return n; }
+function dueText(iso){ const n = Math.round((pd(iso) - pd(today()))/864e5), d = pd(iso), nice = `${F.DAYS[d.getDay()].slice(0,3)} ${d.getDate()} ${F.MONTHS[d.getMonth()].slice(0,3)}`;
+  return n < 0 ? {cls:'late', t:`Overdue · ${nice}`} : n === 0 ? {cls:'today', t:'Due today'} : n === 1 ? {cls:'today', t:'Due tomorrow'} : {cls:'', t:`Due ${nice}`}; }
 
 /* ---------- Render ---------- */
 const $ = id => document.getElementById(id);
@@ -185,7 +207,7 @@ function card(t){
   const c = catOf(t.category);
   return `<article class="card${t.done?' done':''}"><button class="tick${t.done?' on':''}" aria-pressed="${!!t.done}" aria-label="${t.done?'Untick':'Tick'} ${esc(t.text)}" onclick="T.tick('${t.id}')">${t.done?'✓':''}</button>
     <div><button class="t" onclick="T.edit('${t.id}')">${esc(t.text)}</button>
-    <div class="meta"><span class="cat" style="background:${esc(c.colour)}">${doodle(c)}${esc(c.name)}</span>${t.time?`<span class="tm">⏱ ${esc(timeLabel(t.time))}</span>`:''}</div>
+    <div class="meta"><span class="cat" style="background:${esc(c.colour)}">${doodle(c)}${esc(c.name)}</span>${t.time?`<span class="tm">⏱ ${esc(timeLabel(t.time))}</span>`:''}${t.due && !t.done?(()=>{ const x=dueText(t.due); return `<span class="due ${x.cls}">📅 ${x.t}</span>`; })():''}${t.repeat?`<span class="tm">🔁 ${esc(repLabel(t.repeat).toLowerCase())}</span>`:''}</div>
     ${extras(t)}
     <p class="age">${t.done?'done '+ago(t.done).replace('added ',''):ago(t.added||Date.now())}</p></div></article>`;
 }
@@ -209,6 +231,9 @@ function render(){
   } else if(S.view==='category'){
     main = `<div class="list">${[...cats, {id:'__other', name:'Other', doodle:'star', colour:'#EEEBC8'}].map(c=>{ const list=open.filter(t=>c.id==='__other' ? !cats.some(x=>x.id===t.category) : t.category===c.id); if(!list.length) return '';
       return `<h2 class="group-h">${esc(c.name)}</h2>${list.map(card).join('')}`; }).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
+  } else if(S.view==='dates'){
+    const dated = open.filter(t=>t.due).sort((a,b)=>a.due.localeCompare(b.due)), none = open.filter(t=>!t.due);
+    main = `<div class="list">${dated.length ? dated.map(card).join('') : '<p class="empty">No due dates yet. Open a task to add one.</p>'}${none.length?`<h2 class="group-h">No date</h2>${none.sort((a,b)=>(a.added||0)-(b.added||0)).map(card).join('')}`:''}</div>`;
   } else if(S.view==='oldest'){
     main = `<div class="list">${open.slice().sort((a,b)=>(a.added||0)-(b.added||0)).map(card).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
   } else {
@@ -218,7 +243,7 @@ function render(){
   const doneMonth = S.items.filter(t=>t.done && Date.now()-t.done < 30*86400000).length;
   app.innerHTML = `
   <header class="top"><div class="l"><a class="back" href="../">← Dashboard</a><span class="logo">someday list</span></div>
-    <nav class="views" aria-label="List views">${[['priority','By priority'],['category','By category'],['oldest','Oldest first'],['done','Done ✓']].map(([k,l])=>`<button aria-pressed="${S.view===k}" onclick="T.view('${k}')">${l}</button>`).join('')}</nav></header>
+    <nav class="views" aria-label="List views">${[['priority','By priority'],['dates','By date'],['category','By category'],['oldest','Oldest first'],['done','Done ✓']].map(([k,l])=>`<button aria-pressed="${S.view===k}" onclick="T.view('${k}')">${l}</button>`).join('')}</nav></header>
   ${S.msg?`<div class="msg" role="status"><span>${esc(S.msg)}</span><button class="linkbtn" onclick="T.clear()">OK</button></div>`:''}
   <section class="adder" aria-label="Add a task">
     <p class="s">things I’d love to get done, when there’s time</p>
@@ -226,21 +251,29 @@ function render(){
       <select id="np" aria-label="Priority">${PRI.map(p=>`<option value="${p[0]}" ${S.draft.pri===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select>
       <select id="nc" aria-label="Category">${cats.map(c=>`<option value="${c.id}" ${S.draft.cat===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
       <select id="nt" aria-label="How long it takes">${TIMES.map(([k,l])=>`<option value="${k}" ${S.draft.time===k?'selected':''}>⏱ ${l}</option>`).join('')}</select>
+      <input id="nd" type="date" aria-label="Due date (optional)" title="Due date (optional)">
       <button class="btn" onclick="T.add()">Add</button></div>
     <div class="cats"><span class="lab">CATEGORIES</span>${cats.map(c=>`<button class="cat" style="background:${esc(c.colour)}" onclick="T.catForm('${c.id}')" aria-label="Edit category ${esc(c.name)}">${doodle(c)}${esc(c.name)}</button>`).join('')}<button class="linkbtn" onclick="T.catForm()">+ new category</button></div>
   </section>
   <section class="have" aria-label="Filter by the time you have"><div><h2>I’ve got…</h2><p style="margin:4px 0 0;font-size:14px">${S.have?`Showing what fits in ${esc(timeLabel(S.have))}. <button class="linkbtn" onclick="T.have('')">Show everything</button>`:'Tap one to see only what fits.'}</p></div>
     <div class="opts">${HAVE.map(([k,l,c,seed])=>`<button aria-pressed="${S.have===k}" onclick="T.have('${k}')"><svg width="96" height="96" viewBox="0 0 104 104" aria-hidden="true"><path d="${blob(52,52,49,seed,0.01)}" fill="${c}"/></svg><span>${l}</span></button>`).join('')}</div></section>
+  ${S.view==='priority' ? upNext(open) : ''}
   ${main}
-  <p class="foot">${doneMonth?`${doneMonth} ticked off this month · `:''}Tasks marked “Soon” also show on your dashboard.<br>${F.DEMO?'Demo: nothing is saved':esc(S.user.email)} · <button class="link" onclick="T.signOut()">Sign out</button> · ${F.stylePicker()}</p>
+  <p class="foot">${doneMonth?`${doneMonth} ticked off this month · `:''}Tasks marked “Soon”, and dated tasks once their day comes, also show on your dashboard.<br>${F.DEMO?'Demo: nothing is saved':esc(S.user.email)} · <button class="link" onclick="T.signOut()">Sign out</button> · ${F.stylePicker()}</p>
   ${S.ui.modal?S.ui.modal():''}`;
   document.querySelectorAll('[data-style-pick]').forEach(b=>b.onclick=()=>{ F.saveStyle(S.user && S.user.email, b.dataset.stylePick); render(); });
+}
+
+function upNext(open){
+  const soon = F.isoDate(new Date(Date.now()+14*864e5)), list = open.filter(t=>t.due && t.due<=soon).sort((a,b)=>a.due.localeCompare(b.due));
+  if(!list.length) return '';
+  return `<section class="upnext" aria-label="Coming up"><h2 class="group-h">Coming up</h2>${list.map(t=>{ const x=dueText(t.due); return `<div class="u"><span>${esc(t.text)}<small>${x.t}${t.repeat?' · 🔁 '+esc(repLabel(t.repeat).toLowerCase()):''}</small></span><button class="linkbtn" onclick="T.tick('${t.id}')">Done ✓</button></div>`; }).join('')}</section>`;
 }
 
 /* ---------- Forms ---------- */
 function editForm(id){
   const t = S.items.find(x=>x.id===id); if(!t) return;
-  S.ui.draft = {id, text:t.text, priority:t.priority, category:t.category, time:t.time, notes:t.notes||'', links:[...(t.links||[])], photos:[...(t.photos||[])]};
+  S.ui.draft = {id, text:t.text, priority:t.priority, category:t.category, time:t.time, due:t.due||'', repeat:t.repeat||'', notes:t.notes||'', links:[...(t.links||[])], photos:[...(t.photos||[])]};
   (t.photos||[]).forEach(loadPhoto);
   S.ui.modal = editModal;
   render(); setTimeout(()=>{ const e=$('ef-t'); if(e) e.focus(); },50);
@@ -248,7 +281,7 @@ function editForm(id){
 const photoCache = {};
 async function loadPhoto(pid){ if(photoCache[pid]!==undefined) return; photoCache[pid]=null; try{ const p=await F.getOne('~todo_photos', pid); photoCache[pid]=p?p.data:''; render(); }catch(e){} }
 function syncDraft(){ const d=S.ui.draft; if(!d) return; const g=id=>{ const e=$(id); return e?e.value:null; };
-  ['text:ef-t','priority:ef-p','category:ef-c','time:ef-m','notes:ef-n'].forEach(x=>{ const [k,i]=x.split(':'); const v=g(i); if(v!==null) d[k]=v; }); }
+  ['text:ef-t','priority:ef-p','category:ef-c','time:ef-m','notes:ef-n','due:ef-d','repeat:ef-r'].forEach(x=>{ const [k,i]=x.split(':'); const v=g(i); if(v!==null) d[k]=v; }); }
 function editModal(){
   const d = S.ui.draft, id = d.id;
   const cats = S.cats.slice().sort((a,b)=>(a.order||0)-(b.order||0));
@@ -258,6 +291,9 @@ function editModal(){
     <label>Priority<select id="ef-p" class="in">${PRI.map(p=>`<option value="${p[0]}" ${d.priority===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select></label>
     <label>Category<select id="ef-c" class="in">${cats.map(c=>`<option value="${c.id}" ${d.category===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label>How long it takes<select id="ef-m" class="in">${TIMES.map(([k,l])=>`<option value="${k}" ${d.time===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="dates"><label>Due date (optional)<input id="ef-d" class="in" type="date" value="${esc(d.due)}"></label>
+      <label>Repeats<select id="ef-r" class="in">${REPEATS.map(([k,l])=>`<option value="${k}" ${d.repeat===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+    <p style="margin:-6px 0 0;font-size:12.5px;color:var(--muted)">Dated tasks show on your dashboard To do list on the day. A repeating task rolls on to its next date when you tick it.</p>
     <label>Notes<textarea id="ef-n" class="in" rows="4" placeholder="Measurements, ideas, phone numbers…">${esc(d.notes)}</textarea></label>
     <div><b style="font-size:14px">Links</b>
       ${d.links.map((l,i)=>`<div style="display:flex;gap:8px;align-items:center;padding:4px 0"><a class="lnk" href="${esc(l.url)}" target="_blank" rel="noopener" style="flex:1">🔗 ${esc(l.label||hostOf(l.url))}</a><button class="linkbtn" onclick="T.delLink(${i})" aria-label="Remove link">Remove</button></div>`).join('')}
@@ -303,11 +339,16 @@ window.T = {
   have: k=>{ S.have = S.have===k ? '' : k; render(); },
   quick: p=>{ S.draft.pri=p; render(); const e=$('new'); if(e){ e.focus(); e.scrollIntoView({block:'center'}); } },
   add: ()=>{ const text=val('new').trim(); if(!text) return; S.draft={pri:val('np'), cat:val('nc'), time:val('nt')};
-    safe(F.put('~todo_items',{id:uid('t'), text, priority:S.draft.pri, category:S.draft.cat, time:S.draft.time, added:Date.now(), done:0})); $('new').value=''; },
-  tick: id=>{ const t=S.items.find(x=>x.id===id); if(t) safe(F.patch('~todo_items', id, {done: t.done ? 0 : Date.now()})); },
+    safe(F.put('~todo_items',{id:uid('t'), text, priority:S.draft.pri, category:S.draft.cat, time:S.draft.time, due:val('nd'), repeat:'', added:Date.now(), done:0})); $('new').value=''; if($('nd')) $('nd').value=''; },
+  tick: id=>{ const t=S.items.find(x=>x.id===id); if(!t) return;
+    if(t.repeat && t.due && !t.done){ const next = nextAfterToday(t.due, t.repeat); S.msg = `Done ✓ Next one: ${dueText(next).t.replace('Due ','')}`;
+      safe(F.patch('~todo_items', id, {due:next, prevDue:t.due, doneOn:today(), lastDone:Date.now()})); render(); return; }
+    safe(F.patch('~todo_items', id, {done: t.done ? 0 : Date.now()})); },
   edit: editForm,
   save: id=>{ syncDraft(); const d=S.ui.draft; const text=(d.text||'').trim(); if(!text) return;
-    safe(F.patch('~todo_items', id, {text, priority:d.priority, category:d.category, time:d.time, notes:(d.notes||'').trim(), links:d.links, photos:d.photos})); S.ui.modal=null; S.ui.draft=null; render(); },
+    const rep = d.due ? (d.repeat||'') : '';
+    if(d.repeat && !d.due){ S.msg = 'Add a due date so the repeat knows where to start.'; }
+    safe(F.patch('~todo_items', id, {text, priority:d.priority, category:d.category, time:d.time, due:d.due||'', repeat:rep, notes:(d.notes||'').trim(), links:d.links, photos:d.photos})); S.ui.modal=null; S.ui.draft=null; render(); },
   addLink: ()=>{ syncDraft(); let url=val('ef-lu').trim(); if(!url) return; if(!/^https?:\/\//i.test(url)) url='https://'+url; S.ui.draft.links.push({url, label:val('ef-ll').trim()}); render(); },
   delLink: i=>{ syncDraft(); S.ui.draft.links.splice(i,1); render(); },
   addPhoto: async input=>{ syncDraft(); const file=input.files&&input.files[0]; input.value=''; if(!file) return; const st=$('ef-ps'); if(st) st.textContent='Saving photo…';

@@ -357,9 +357,9 @@
     <li><a class="tile t-line" href="https://calendar.google.com/" target="_blank" rel="noopener">
       <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
       <span><strong>Google Calendar</strong><span class="d">Opens in a new tab</span></span></a></li>
-    <li><div class="tile t-deep" aria-disabled="true">
-      <span class="top-row"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"/><path d="M4 7l11-3v3M16 13.5h2"/></svg><span class="soon" style="color:#F6C4CC">coming soon</span></span>
-      <span><strong>Budget</strong><span class="d">Monthly categories, spending</span></span></div></li>
+    <li><a class="tile t-deep" href="./budget/">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"/><path d="M4 7l11-3v3M16 13.5h2"/></svg>
+      <span><strong>Our Budget</strong><span class="d">Pay day, bills, goals and the business</span></span></a></li>
   </ul>
 
   <footer class="foot">
@@ -577,7 +577,7 @@ function showEvents(state){
   if(state.error) html += `<p class="msg" style="color:var(--deep)">${esc(state.error)}</p>`;
   box.innerHTML = html;
 }
-const SRC_STYLE = {Workout:['#DAD6F7','#2A2470'], Home:['#E5E1BE','#4E4A22'], Repeating:['#FFD9B0','#6E3300'], Kitchen:['#D0E3FF','#3A2208'], Kids:['#F5B3DC','#7E0C16'], Garden:['#CBD8A9','#3E4A1C'], Someday:['#C20A16','#FFF7F6'], 'Google Tasks':['#BFD3F2','#1F3B66']};
+const SRC_STYLE = {Workout:['#DAD6F7','#2A2470'], Home:['#E5E1BE','#4E4A22'], Repeating:['#FFD9B0','#6E3300'], Kitchen:['#D0E3FF','#3A2208'], Kids:['#F5B3DC','#7E0C16'], Garden:['#CBD8A9','#3E4A1C'], Someday:['#C20A16','#FFF7F6'], 'Google Tasks':['#BFD3F2','#1F3B66'], Budget:['#F2C6D2','#6B2F35']};
 let todoState = {items:[], filter:'All', note:'', open:{}};
 function showTodos(st){
   if(st) todoState = {...todoState, ...st};
@@ -599,7 +599,7 @@ function showTodos(st){
     : `<p class="msg">${filter==='All'?(items.length?'All done for today. Well done! 🎉':'Nothing to do today. Enjoy!'):'Nothing left here today.'}</p>`);
   const doneN = items.filter(i=>i.done && (filter==='All' || i.src===filter)).length;
   nt.innerHTML = (doneN ? `<button onclick="DASH.toggleDone()">${todoState.showDone ? 'Hide ticked' : `Show ticked (${doneN})`}</button> · ` : '') + `<button onclick="DASH.toggleRoutines()">Repeating tasks${todoState.routineCount?` (${todoState.routineCount})`:''}</button> · <button onclick="DASH.toggleSources()" aria-expanded="${!!todoState.srcOpen}">Show on my dashboard</button>` + (note ? ' · ' + note : '')
-    + (todoState.srcOpen ? `<span class="src-pick" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${['Workout','Google Tasks','Repeating','Kitchen','Kids','Home','Someday','Garden'].map(k=>`<label style="display:inline-flex;gap:6px;align-items:center;font-size:13.5px"><input type="checkbox" ${window.hiddenSrc.includes(k)?'':'checked'} onchange="DASH.setSource('${k}', this.checked)"> ${esc(k==='Home'?'Home (cleaning)':k)}</label>`).join('')}<span style="flex-basis:100%;font-size:12.5px;color:var(--muted)">Only changes your dashboard. Your Someday list, repeating tasks and workouts are private to you.</span></span>` : '');
+    + (todoState.srcOpen ? `<span class="src-pick" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${['Workout','Google Tasks','Repeating','Kitchen','Kids','Home','Someday','Budget','Garden'].map(k=>`<label style="display:inline-flex;gap:6px;align-items:center;font-size:13.5px"><input type="checkbox" ${window.hiddenSrc.includes(k)?'':'checked'} onchange="DASH.setSource('${k}', this.checked)"> ${esc(k==='Home'?'Home (cleaning)':k)}</label>`).join('')}<span style="flex-basis:100%;font-size:12.5px;color:var(--muted)">Only changes your dashboard. Your Someday list, repeating tasks and workouts are private to you.</span></span>` : '');
 }
 const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const ordinal = n => n + (n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');
@@ -826,6 +826,19 @@ async function saveCalendars(){
 
 
 /* ---------- The combined to-do list ---------- */
+// Moves a due date on to the next one after today (Someday list repeats and Our Budget bill frequencies)
+function rollOn(iso, rep){
+  const anchor = +iso.slice(8,10);   // keeps "the 31st" as the 31st (or the month's last day)
+  const step = d => { const day = anchor;
+    const days = {daily:1, weekly:7, fortnightly:14, '6weekly':42, '12weekly':84}[rep];
+    if(days){ d.setDate(d.getDate()+days); return d; }
+    const m = {monthly:1, '2monthly':2, quarterly:3, '3.5months':3.5, '4monthly':4, '6monthly':6, yearly:12, '3yearly':36, '5yearly':60}[rep] || 12;
+    d.setDate(1); d.setMonth(d.getMonth()+Math.floor(m)); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth()+1, 0).getDate()));
+    if(m % 1) d.setDate(d.getDate()+15); return d; };
+  const tdy = isoDate(new Date()); let d = new Date(iso+'T00:00:00'), k = 0;
+  do { d = step(d); } while(isoDate(d) <= tdy && k++ < 1000);
+  return isoDate(d);
+}
 let routineList = [], routinesOpen = false;
 function routineDue(r, d){
   const wd = d.getDay(), dom = d.getDate(), last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
@@ -877,14 +890,25 @@ async function loadTodos(){
   routineList = (routines ? routines.docs : []).map(d=>({...d.data(), id:d.id})).sort((a,b)=>(a.added||0)-(b.added||0));
   routineList.filter(r=>routineDue(r, now)).forEach(r=>items.push({src:'Repeating', text:r.text, sub:repeatLabel(r), done:r.doneOn===t, act:{k:'routine', id:r.id}}));
   // Someday list: things marked "Soon"
-  const todo = await safeGet(()=>getDocs(query(pcol('todo_items'), where('priority','==','soon'))));
+  const todo = await safeGet(()=>getDocs(pcol('todo_items')));   // Soon tasks, plus anything with a due date that has arrived
   // Old shared lists still waiting to be moved to this person's private list
   let oldShared = 0;
   if(!(todo && todo.size) && !(routines && routines.size)){
     const [ot, orr] = await Promise.all([safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'todo_items'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'routines')))]);
     oldShared = (ot ? ot.size : 0) + (orr ? orr.size : 0);
   }
-  (todo ? todo.docs : []).forEach(d=>{ const v=d.data(); if(!v.done || Date.now()-v.done < 12*3600000) items.push({src:'Someday', text:v.text, sub:'Someday list · soon', done:!!v.done, notes:v.notes||'', links:v.links||[], photos:(v.photos||[]).length, act:{k:'todo', id:d.id}}); });
+  (todo ? todo.docs : []).forEach(d=>{ const v=d.data();
+    const rolled = v.repeat && v.doneOn===t, dueNow = v.due && v.due<=t && !v.done, soon = (v.priority||'sometime')==='soon';
+    if(!(soon || dueNow || rolled)) return;
+    if(v.done && Date.now()-v.done >= 12*3600000) return;
+    const sub = rolled ? 'Someday list · done for now' : dueNow ? (v.due<t ? 'Someday list · overdue' : 'Someday list · due today') + (v.repeat ? ' · repeats' : '') : 'Someday list · soon';
+    items.push({src:'Someday', text:v.text, sub, done:!!v.done || rolled, notes:v.notes||'', links:v.links||[], photos:(v.photos||[]).length, act:{k:'todo', id:d.id, repeat:v.repeat||'', due:v.due||'', prevDue:v.prevDue||''}}); });
+  // Our Budget: bills due in the next 3 days (shared)
+  const bb = await safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'budget_bills')));
+  const in3 = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()+3));
+  (bb ? bb.docs : []).map(d=>({...d.data(), id:d.id})).filter(b=>(b.due && b.due<=in3) || b.paidOn===t).sort((a,b)=>(a.due||'').localeCompare(b.due||'')).forEach(b=>{
+    const paid = b.paidOn===t, dd = new Date(b.due+'T00:00:00'), when = b.due<t ? 'overdue' : b.due===t ? 'due today' : 'due '+WD[dd.getDay()];
+    items.push({src:'Budget', text:`💸 ${b.name}${b.amount?' · $'+(+b.amount).toLocaleString('en-AU'):''}`, sub: paid ? 'Paid ✓ · rolled on to the next one' : 'Our Budget · '+when, done:paid, act:{k:'bill', id:b.id, due:b.due||'', freq:b.freq||'yearly', prevDue:b.prevDue||''}}); });
   // Garden: this week's and this month's jobs
   const [gt, gw, gm, gy, gp] = await Promise.all([safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_tasks'))), safeGet(()=>getDoc(hh('garden_meta','week'))), safeGet(()=>getDoc(hh('garden_meta','month'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_yearly'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'garden_plan')))]);
   const monday = (()=>{ const x=new Date(now); x.setDate(x.getDate()-((x.getDay()+6)%7)); return isoDate(x); })();
@@ -967,7 +991,9 @@ async function tickTodo(n){
   try{
     if(a.k==='kitchen'){ const d = await getDoc(hh('plan', a.key)); if(d.exists()){ const v=d.data(); await setDoc(hh('plan', a.key), {...v, items:(v.items||[]).map(i=>i.id===a.id?{...i, done:on}:i)}); } }
     else if(a.k==='kids'){ await setDoc(hh('kids_reminders', a.id), {doneOn: on ? t : ''}, {merge:true}); }
+    else if(a.k==='todo' && a.repeat && a.due){ await setDoc(pv('todo_items', a.id), on ? {due:rollOn(a.due, a.repeat), prevDue:a.due, doneOn:t} : {due:a.prevDue||a.due, doneOn:''}, {merge:true}); }
     else if(a.k==='todo'){ await setDoc(pv('todo_items', a.id), {done: on ? Date.now() : 0}, {merge:true}); }
+    else if(a.k==='bill'){ await setDoc(hh('budget_bills', a.id), on ? {due:rollOn(a.due, a.freq), prevDue:a.due, paidOn:t} : {due:a.prevDue||a.due, paidOn:''}, {merge:true}); }
     else if(a.k==='routine'){ await setDoc(pv('routines', a.id), {doneOn: on ? t : ''}, {merge:true}); }
     else if(a.k==='workout'){
       if(on) await setDoc(pv('move_logs', 'd'+t+'-'+a.key), {kind:a.kind, title:a.title, date:t, planKey:a.key, quick:true, pendingCal:true, at:Date.now(), program:a.program||null, week:a.week||null});
