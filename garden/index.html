@@ -404,7 +404,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -880,6 +880,88 @@ function updateItems(){
     diary: UPDATE.diary.filter(d=>!S.diary.some(x=>x.id===d.id))
   };
 }
+/* ---------------- December 2026 update, part 5: care jobs for every plant ----------------
+   Adds the yearly feeding and trimming jobs for the plants that only had care notes:
+   calla lilies, star jasmine, creeping fig, grapevine, dichondra, herbs, gypsophila and feverfew.
+   Runs once; skips any job already there. */
+const UPDATE_I = {
+  id:'update-2026-12e',
+  yearly: [
+    [1,'Prune','Ornamental grapevine: trim wayward summer growth and tie in the shoots you want to keep'],
+    [1,'Prune','Cut leggy mint back hard to the base for fresh leaves'],
+    [1,'Prune','Trim the creeping thyme around the street tree lightly after flowering'],
+    [2,'Prune','Creeping fig: second trim to keep the small, flat leaves (wear gloves: the sap irritates skin)'],
+    [2,'Prune','Snowflake gypsophila: cut back by half after the first flush for a second round of flowers'],
+    [3,'Prune','Cut the feverfew back after flowering'],
+    [4,'Care','Calla lilies: reduce watering as the leaves yellow, and cut the leaves off once fully yellow'],
+    [4,'Care','Star jasmine: tie in any long new shoots'],
+    [5,'Prune','Snowflake gypsophila: cut to the ground for winter'],
+    [9,'Feed','Calla lilies: start a liquid feed every 2–4 weeks while they grow and flower (until January)'],
+    [9,'Feed','Light spring feed for the star jasmine and dichondra'],
+    [9,'Care','Chives: divide any clump that’s 3 or more years old'],
+    [10,'Prune','Creeping fig: main trim, hard if it’s thick or woody; keep it off gutters and windows (gloves on)'],
+    [10,'Care','Parsley: replace any plant that’s going to seed'],
+    [11,'Prune','Trim the rosemary and thyme lightly after flowering'],
+    [11,'Prune','Trim the dichondra edges back off paths and beds'],
+    [12,'Care','Pinch the flower spikes off the basil as they appear, so it keeps making leaves']
+  ]
+};
+async function applyUpdateI(){
+  const have = new Set((S.yearly||[]).map(y=>+y.month+'|'+String(y.text).toLowerCase()));
+  const add = UPDATE_I.yearly.map(([month,kind,text],i)=>({id:'yi'+String(i+1).padStart(2,'0'), month, kind, text})).filter(y=>!have.has(y.month+'|'+y.text.toLowerCase()));
+  // Carnations don't divide well: fix the app's old winter note, only if it's still the app's own text
+  const CARN_OLD = 'Replace or divide every 3–4 years once woody', CARN_NEW = 'Every 3–4 years, once woody, take cuttings or layer a shoot, then replace the old plant';
+  const carn = S.plants.filter(p=>p.name==='Carnations' && p.care && p.care.winter===CARN_OLD).map(p=>({...p, care:{...p.care, winter:CARN_NEW}}));
+  if(S.demo){ S.yearly.push(...add); carn.forEach(x=>{ const i=S.plants.findIndex(y=>y.id===x.id); if(i>=0) S.plants[i]=x; }); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_I.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  add.forEach(({id,...r})=>b.set(docRef('yearly',id), r));
+  carn.forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_I.id), {at:Date.now()});
+  await b.commit();
+}
+
+/* ---------------- December 2026 update, part 6: the two pots that didn't come up ----------------
+   The feverfew (P1) and chives (P5) never sprouted. Both pots moved to a bright-shade corner (white walls).
+   P1 is getting a blue mophead hydrangea and P5 an astilbe: added as planned (Wish list) until they're in.
+   Runs once; never overwrites a plant Thea has already changed. */
+const UPDATE_J = {
+  id:'update-2026-12f',
+  spotNote:'Bright shade corner (white walls)',
+  plants: [
+    {id:'uj01', name:'Hydrangea', variety:'blue mophead, in a pot', spot:'P1', type:'Shrub', status:'Wish list', from:11, to:2, colour:'#7F9BD1',
+      sun:'Bright shade; some morning sun helps it flower', water:'Keep moist; pots dry out fast', picking:'Pick mature heads that feel slightly papery', vase:'About a week',
+      notes:'Blue needs acidic soil plus aluminium. Adelaide tap water and phosphorus-heavy fertiliser push it pink. Toxic to dogs if eaten. Change it to Growing once it’s planted.',
+      care:{spring:'Azalea/camellia potting mix stays acidic; apply blueing tonic (aluminium sulphate) from September and water with rainwater where possible', summer:'Water deeply, often daily in heatwaves; mulch the top', autumn:'Let the flower heads age on the plant', winter:'Prune in August: flowered stems back to a pair of fat buds'}},
+    {id:'uj02', name:'Astilbe', variety:'', spot:'P5', type:'Perennial', status:'Wish list', from:11, to:1, colour:'#E9A6C0',
+      sun:'Part shade to bright shade', water:'Keep constantly moist; never let the pot dry out', picking:'Pick when about half the plume is open', vase:'About a week',
+      notes:'Generally listed as non-toxic to dogs. Change it to Growing once it’s planted.',
+      care:{spring:'New shoots appear; liquid feed monthly', summer:'Water daily in heat; flowers late spring–summer', autumn:'Leave the dried plumes or cut them off', winter:'Dies back; cut old stems to the ground'}}
+  ],
+  finished: [['Feverfew','P1','Didn’t germinate; pot replanted with a hydrangea'],['Chives','P5','Didn’t germinate; pot replanted with astilbe']],
+  yearly: [[9,'Feed','Blue hydrangea pot: start blueing tonic (aluminium sulphate) and a low-phosphorus feed']]
+};
+function updateJItems(){
+  const has = (n,sp) => S.plants.some(p=>p.name===n && p.spot===sp);
+  const plants = UPDATE_J.plants.filter(p=>!has(p.name,p.spot));
+  const done = UPDATE_J.finished.map(([n,sp,note])=>{ const p=S.plants.find(x=>x.name===n && x.spot===sp && ['Sown','Seedlings','Wish list'].includes(x.status)); return p ? {...p, status:'Finished for now', notes:[p.notes,note].filter(Boolean).join(' · ')} : null; }).filter(Boolean);
+  const spots = S.spots.filter(sp=>['P1','P5'].includes(sp.code) && (!sp.note || /perennials going in|^feverfew golden ball$|^chives$/i.test(sp.note))).map(sp=>({...sp, note:UPDATE_J.spotNote}));
+  const haveY = new Set((S.yearly||[]).map(y=>+y.month+'|'+String(y.text).toLowerCase()));
+  const yearly = UPDATE_J.yearly.map(([month,kind,text],i)=>({id:'yj'+String(i+1).padStart(2,'0'), month, kind, text})).filter(y=>!haveY.has(y.month+'|'+y.text.toLowerCase()));
+  return {plants, done, spots, yearly};
+}
+async function applyUpdateJ(){
+  const u = updateJItems();
+  if(S.demo){ S.plants.push(...u.plants); [...u.done].forEach(x=>{ const i=S.plants.findIndex(y=>y.id===x.id); if(i>=0) S.plants[i]=x; });
+    u.spots.forEach(x=>{ const i=S.spots.findIndex(y=>y.id===x.id); if(i>=0) S.spots[i]=x; }); S.yearly.push(...u.yearly); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_J.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  [...u.plants, ...u.done].forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  u.spots.forEach(({id,...r})=>b.set(docRef('spots',id), r));
+  u.yearly.forEach(({id,...r})=>b.set(docRef('yearly',id), r));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_J.id), {at:Date.now()});
+  await b.commit();
+}
 async function applyUpdate(){
   if(S.demo){ const u=updateItems(); S.spots.push(...u.spots); S.plants.push(...u.plants);
     u.seeds.forEach(x=>{ const i=S.seeds.findIndex(y=>y.id===x.id); S.seeds[i]=x; }); u.spotNotes.forEach(x=>{ const i=S.spots.findIndex(y=>y.id===x.id); S.spots[i]=x; }); S.diary.push(...u.diary); return; }
@@ -899,7 +981,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[]; S.plan=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */
