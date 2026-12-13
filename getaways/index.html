@@ -89,6 +89,10 @@ textarea.c{min-height:36px;field-sizing:content}
 .chip.bk{min-height:30px;font-size:12px;margin:2px 4px 2px 0;background:var(--sky);padding:3px 9px;text-align:left;border-radius:12px}
 .nights{display:inline-block;align-self:flex-start;font-size:11.5px;font-weight:700;background:var(--butter);border:1px solid var(--edge);border-radius:99px;padding:0 8px;margin:2px 0 0 6px}
 .dist{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12.5px;margin-top:2px;padding:4px 6px;background:#FFF1CC;border-radius:10px}
+.dist.off{background:var(--sky)} .modes{display:inline-flex;gap:3px;margin-right:4px;flex-wrap:nowrap}
+.md{border:1px solid var(--line);background:#fff;border-radius:99px;font:inherit;font-size:14px;padding:0;width:30px;min-height:28px;cursor:pointer;color:var(--ink)} .md[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mvday-btn{border:0;background:none;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;padding:0 4px;min-height:24px;opacity:.35} tr:hover .mvday-btn,.mvday-btn:focus,.dcard .mvday-btn{opacity:1} @media (hover:none){.mvday-btn{opacity:1}}
+#toast.act{pointer-events:auto} #toast button{margin-left:10px;border:0;background:var(--bg);color:var(--ink);border-radius:99px;padding:4px 12px;font:inherit;font-weight:700;cursor:pointer}
 .dist .c{min-height:30px;padding:3px 6px;font-size:13px;background:#fff;border-color:var(--line)} .dist .c.n{width:62px;flex:0 0 62px} .dist .c:not(.n){width:96px;flex:1 1 96px}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:40;background:rgba(91,31,31,.35);display:flex;align-items:flex-end;justify-content:center}

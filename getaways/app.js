@@ -230,17 +230,29 @@ function legFor(t, d){ return legs(t).find(l => l.from === d); }
 const driveMins = v => { const s = String(v || ''); let m = 0; const h = s.match(/(\d+(?:\.\d+)?)\s*h/i), mm = s.match(/(\d+)\s*m/i), c = s.match(/^(\d+):(\d{2})$/);
   if(c) return +c[1] * 60 + +c[2]; if(h) m += parseFloat(h[1]) * 60; if(mm) m += +mm[1]; if(!h && !mm && num(s)) m = num(s) * 60; return Math.round(m); };
 const fmtMins = m => m ? (Math.floor(m / 60) ? Math.floor(m / 60) + ' h' : '') + (m % 60 ? ' ' + (m % 60) + ' min' : '') : '';
+/* How you get there on a travel day. Only driving days count towards the km and drive time.
+   If nobody has picked, a flight booked that day means flying; otherwise it's a drive. */
+const MODES = [['drive','🚗','Drive'],['fly','✈️','Fly'],['other','⛴️','Other']];
+function modeOf(t, d){
+  const r = D.days[t.id + '_' + d] || {}; if(r.mode) return r.mode;
+  return ofTrip(D.bookings, t.id).some(b => b.kind === 'flight' && b.from === d && b.status !== 'cancelled') ? 'fly' : 'drive';
+}
 function routeCard(t){
   const ls = legs(t); if(!ls.length || !ls.some(l => l.place !== 'Somewhere')) return '';
-  const days = range(t.from, t.to), drives = days.map(d => D.days[t.id + '_' + d] || {}).filter(r => whereOf(r).to);
+  const days = range(t.from, t.to).filter(d => whereOf(D.days[t.id + '_' + d] || {}).to);
+  const drives = days.filter(d => modeOf(t, d) === 'drive').map(d => D.days[t.id + '_' + d]), other = days.length - drives.length;
   const km = drives.reduce((s, r) => s + num(r.km), 0), mins = drives.reduce((s, r) => s + driveMins(r.drive), 0);
+  const flights = days.filter(d => modeOf(t, d) === 'fly').length;
   return `<div class="card" style="padding:10px 14px"><p class="mono" style="margin-bottom:6px">The route</p><div class="chips" style="align-items:center">${ls.map((l, i) => `${i ? '<span aria-hidden="true" style="color:var(--hot);font-weight:700">→</span>' : ''}<span class="chip" style="background:var(--${TRIP_BG[i % TRIP_BG.length]})">${esc(l.place)} · ${nightsLabel(l.nights)}</span>`).join('')}</div>
-    ${km || mins ? `<p class="note" style="margin:8px 0 0">🚗 ${km ? Math.round(km).toLocaleString('en-AU') + ' km' : ''}${km && mins ? ' · ' : ''}${mins ? 'about ' + fmtMins(mins) + ' of driving' : ''} across ${drives.length} travel day${drives.length === 1 ? '' : 's'}</p>` : ''}</div>`;
+    ${km || mins || other ? `<p class="note" style="margin:8px 0 0">${km || mins ? `🚗 ${km ? Math.round(km).toLocaleString('en-AU') + ' km' : ''}${km && mins ? ' · ' : ''}${mins ? 'about ' + fmtMins(mins) + ' of driving' : ''} across ${drives.length} driving day${drives.length === 1 ? '' : 's'}` : ''}${other ? `${km || mins ? ' · ' : ''}${flights ? `✈️ ${flights} flying day${flights === 1 ? '' : 's'}` : ''}${flights && other - flights ? ' and ' : ''}${other - flights ? `${other - flights} other travel day${other - flights === 1 ? '' : 's'}` : ''} not counted` : ''}</p>` : ''}</div>`;
 }
-// Distance and drive time on a travel day (type them, or tap Estimate)
+// On a travel day: drive, fly or other. Driving days get distance and drive time (type them, or tap Estimate).
 function driveRow(t, d){
   const r = D.days[t.id + '_' + d] || {}; if(!whereOf(r).to) return '';
-  return `<div class="dist"><span aria-hidden="true">🚗</span><label class="sr" for="c-${d}-km">Distance in km, ${nice(d)}</label><input class="c n" id="c-${d}-km" inputmode="decimal" data-day="${d}" data-f="km" value="${esc(r.km || '')}" placeholder="km"><span>km</span>
+  const m = modeOf(t, d);
+  const pick = `<span class="modes" role="group" aria-label="How you’re travelling, ${nice(d)}">${MODES.map(([k, e, l]) => `<button type="button" class="md" data-mode="${d}|${k}" aria-pressed="${m === k}" title="${l}" aria-label="${l}">${e}</button>`).join('')}</span>`;
+  if(m !== 'drive') return `<div class="dist off">${pick}<span style="font-size:11.5px">${m === 'fly' ? 'Flying' : 'Other'}: not in the km</span></div>`;
+  return `<div class="dist">${pick}<label class="sr" for="c-${d}-km">Distance in km, ${nice(d)}</label><input class="c n" id="c-${d}-km" inputmode="decimal" data-day="${d}" data-f="km" value="${esc(r.km || '')}" placeholder="km"><span>km</span>
     <label class="sr" for="c-${d}-drive">Drive time, ${nice(d)}</label><input class="c" id="c-${d}-drive" data-day="${d}" data-f="drive" value="${esc(r.drive || '')}" placeholder="drive time">
     <button class="link" type="button" data-estimate="${d}" style="font-size:12px">Estimate</button></div>`;
 }
@@ -281,7 +293,7 @@ function daysTab(t){
       ${aside.sort((a, b) => a.date < b.date ? -1 : 1).map(x => `<div class="row"><span class="grow"><b>${nice(x.date, 1)}</b><span class="s">${esc([whereText(x), x.travel, x.doing, x.notes].filter(Boolean).join(' · '))}</span></span><button class="btn soft sm" type="button" data-del="trip_days|${esc(x.id)}">Delete</button></div>`).join('')}</div>` : '';
   if(narrow){
     return dl + routeCard(t) + days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0];
-      return `<div class="dcard${whereOf(r).to ? ' mvday' : ''}"><header><b class="mono" style="font-size:12px">${nice(d)}</b><span style="font-size:13px">Day ${i + 1}</span></header><div class="b">
+      return `<div class="dcard${whereOf(r).to ? ' mvday' : ''}"><header><b class="mono" style="font-size:12px">${nice(d)}</b><span style="font-size:13px">Day ${i + 1} <button class="mvday-btn" type="button" data-moveday="${d}" aria-label="Move days from ${nice(d)}">⇅ move</button></span></header><div class="b">
         <label>Where we’ll be</label>${whereCell(t, d)}
         <label for="c-${d}-travel">Travel</label>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel, 'Flights, drives, times').replace(/<label[^>]*>.*?<\/label>/, '')}${driveRow(t, d)}
         <label>Stay</label><div style="padding:2px 6px;font-size:14px">${stayCell(t, d)}</div>
@@ -293,7 +305,7 @@ function daysTab(t){
   }
   return dl + routeCard(t) + `<div class="tw"><table class="days"><thead><tr><th scope="col" style="width:8%">DATE</th><th scope="col" style="width:4%">DAY</th><th scope="col" style="width:16%">WHERE WE’LL BE</th><th scope="col" style="width:12%">TRAVEL</th><th scope="col" style="width:13%">STAY</th><th scope="col" style="width:17%">WHAT WE’RE DOING</th><th scope="col" style="width:11%">FOOD</th><th scope="col" style="width:6%;text-align:right">COST</th><th scope="col" style="width:13%">NOTES</th></tr></thead><tbody>
     ${days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0], wk = i && parseD(d).getDay() === 1;
-      return `<tr class="${wk ? 'wk' : ''}${whereOf(r).to ? ' mvday' : ''}"><td class="dd">${dm(d)}${clipFor(t, 'd:' + d)}</td><td class="dw">${short(d)}</td><td>${whereCell(t, d)}</td><td>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel)}${driveRow(t, d)}</td><td class="stay">${stayCell(t, d)}</td>
+      return `<tr class="${wk ? 'wk' : ''}${whereOf(r).to ? ' mvday' : ''}"><td class="dd">${dm(d)}${clipFor(t, 'd:' + d)}<br><button class="mvday-btn" type="button" data-moveday="${d}" title="Add, remove or move days" aria-label="Move days from ${nice(d)}">⇅ move</button></td><td class="dw">${short(d)}</td><td>${whereCell(t, d)}</td><td>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel)}${driveRow(t, d)}</td><td class="stay">${stayCell(t, d)}</td>
         <td>${bookingChips(t, d, ['activity','other'])}${cell(t, d, 'doing', r.doing)}</td><td>${cell(t, d, 'food', r.food)}</td><td>${cell(t, d, 'cost', r.cost)}</td><td>${cell(t, d, 'notes', r.notes)}</td></tr>`; }).join('')}
     </tbody><tfoot><tr><td>Total</td><td><br></td><td>${(n => n + (n === 1 ? ' place' : ' places'))(stayPlaces(t).length)}</td><td><br></td><td>${(n => n + (n === 1 ? ' stay' : ' stays'))(ofTrip(D.bookings, t.id).filter(b => b.kind === 'stay').length)}</td><td><br></td><td><br></td><td class="r num">${money(total)}</td><td style="font-weight:500;font-size:13px">Budget: ${money(budget(t).planned)}</td></tr></tfoot></table></div>
     <p class="note">Click any box to type. Tap “→ travel day” to say you’re going from one place to another; the next day starts where you ended up. Bookings show on their days: stays on every night, flights and the car under Travel, activities under What we’re doing.</p>${setAside}`;
@@ -524,12 +536,16 @@ function newTripSheet(){
 }
 
 function datesSheet(t){
+  const hasPlans = !!t.from && (Object.values(D.days).some(r => r.trip === t.id) || ofTrip(D.bookings, t.id).length > 0);
   const st = {a:t.from || null, b:t.to || null, ...calStart(t.from)};
   openSheet('Trip dates', `<div class="chips" style="margin-bottom:8px">${SA_HOLS.filter(h => h[1] >= TODAY()).map(h => `<button class="chip" type="button" data-hol="${h[0]}|${h[1]}">SA school holidays: ${h[2]}</button>`).join('')}</div>
-    <div id="calBox"></div><p class="note">Days you add get new rows. Days you take off keep their plans in “Set aside”, so nothing is lost.</p><button class="btn wide" type="button" id="dgo">Save dates</button>`, body => {
+    <div id="calBox"></div>${hasPlans ? `<label class="l" style="display:flex;gap:8px;align-items:center;font-weight:600;text-transform:none;letter-spacing:0"><input type="checkbox" id="dmove" checked style="width:20px;height:20px"> If the first day changes, move our plans and bookings with it</label>
+    <p class="note">So Day 1’s plans stay on Day 1. Untick to keep plans on their dates; days you take off keep their plans in “Set aside”.</p>` : '<p class="note">Days you add get new rows. Days you take off keep their plans in “Set aside”, so nothing is lost.</p>'}<button class="btn wide" type="button" id="dgo">Save dates</button>`, body => {
     wireCalendar(body, st);
     body.querySelectorAll('[data-hol]').forEach(b => b.onclick = () => { const [a, c] = b.dataset.hol.split('|'); st.a = a; st.b = c; Object.assign(st, calStart(a)); body.querySelector('#calBox').innerHTML = calendar(st); });
     body.querySelector('#dgo').onclick = () => { if(!st.a) return toast('Tap the first day'); const b = st.b || st.a;
+      const mv = body.querySelector('#dmove');
+      if(mv && mv.checked && t.from && st.a !== t.from){ closeSheet(); return applyMove(t, {kind:'shift', n:daysBetween(t.from, st.a), withB:true, newTo:b}); }
       patch('trip_trips', t.id, {from:st.a, to:b}); logIt(t.id, `set the dates to ${dm(st.a)} – ${dm(b)}`); closeSheet(); toast('Dates saved ✓'); };
   });
 }
@@ -554,6 +570,75 @@ function tripSettings(t){
     body.querySelector('#sdel').onclick = () => confirmSheet(`Delete ${t.name}?`, 'This deletes the days, bookings, budget and lists for both of you. It can’t be undone.', 'Delete it', async () => {
       const all = [['trip_days', Object.values(D.days).filter(x => x.trip === t.id)], ['trip_bookings', ofTrip(D.bookings, t.id)], ['trip_costs', ofTrip(D.costs, t.id)], ['trip_items', ofTrip(D.items, t.id)], ['trip_credits', ofTrip(D.credits, t.id)], ['trip_log', ofTrip(D.log, t.id)], ['trip_files', ofTrip(D.files, t.id)], ['trip_filedata', ofTrip(D.files, t.id)]];
       for(const [c, rows] of all) rows.forEach(r => del(c, r.id)); await del('trip_trips', t.id); go(null); toast('Deleted'); });
+  });
+}
+/* ---------- Moving days ----------
+   Add days (this day and the rest move later), take days out (the rest move earlier), swap with the
+   day before or after, or move the whole trip. Plans, travel, attachments and (if ticked) bookings
+   move with their days. Free-cancel and pay-by dates never move: they're the companies' dates. */
+function moveSheet(t, d){
+  const first = d === t.from, last = d === t.to, left = daysBetween(d, t.to) + 1;
+  const nb = ofTrip(D.bookings, t.id).filter(b => b.status !== 'cancelled' && (b.from >= d || (b.to && b.to > d))).length;
+  const opts = n => [
+    ['add', '➕', `Add ${n === 1 ? 'a day' : n + ' days'} before ${nice(d)}`, `${nice(d)} and every day after move ${n === 1 ? 'a day' : n + ' days'} later. Great for an extra night somewhere.`],
+    ...(first && n >= left ? [] : [['remove', '➖', n === 1 ? `Take out ${nice(d)}` : `Take out ${nice(d)} to ${nice(addDays(d, Math.min(n, left) - 1))}`, `Their plans are removed and the days after move earlier.`]]),
+    ...(first ? [] : [['swapPrev', '⬆️', `Swap with the day before`, `Swaps the plans for ${nice(addDays(d, -1))} and ${nice(d)}.`]]),
+    ...(last ? [] : [['swapNext', '⬇️', `Swap with the day after`, `Swaps the plans for ${nice(d)} and ${nice(addDays(d, 1))}.`]]),
+    ['later', '⏩', `Move the whole trip ${n === 1 ? 'a day' : n + ' days'} later`, `Everything shifts, so ${nice(t.from)} becomes ${nice(addDays(t.from, n))}.`],
+    ['earlier', '⏪', `Move the whole trip ${n === 1 ? 'a day' : n + ' days'} earlier`, `Everything shifts, so ${nice(t.from)} becomes ${nice(addDays(t.from, -n))}.`]];
+  const list = n => opts(n).map(([k, e, l, s]) => `<button class="btn soft wide mvopt" type="button" data-mv="${k}" style="justify-content:flex-start;text-align:left;margin-top:8px"><span aria-hidden="true">${e}</span><span><b>${l}</b><span class="s">${s}</span></span></button>`).join('');
+  openSheet(`Move days: ${nice(d)}`, `<span class="l" style="margin-top:0">How many days?</span><div class="chips">${[1, 2, 3, 4, 5, 7].map(n => `<button class="chip" type="button" data-mvn="${n}" aria-pressed="${n === 1}">${n}</button>`).join('')}</div>
+    <div id="mvlist">${list(1)}</div>
+    ${nb ? `<label class="l" style="display:flex;gap:8px;align-items:center;font-weight:600;text-transform:none;letter-spacing:0"><input type="checkbox" id="mvb" checked style="width:20px;height:20px"> Move bookings with their days (${nb})</label>
+    <p class="note">Already booked? Remember to change it with the company too. Free-cancel and pay-by dates stay put.</p>` : ''}
+    <p class="note">You can undo straight after.</p>`, body => {
+    let n = 1;
+    body.querySelectorAll('[data-mvn]').forEach(c => c.onclick = () => { n = +c.dataset.mvn; body.querySelectorAll('[data-mvn]').forEach(x => x.setAttribute('aria-pressed', String(x === c))); body.querySelector('#mvlist').innerHTML = list(n); });
+    body.querySelector('#mvlist').onclick = e => { const b = e.target.closest('[data-mv]'); if(!b) return; const mb = body.querySelector('#mvb');
+      const kind = b.dataset.mv; closeSheet(); applyMove(t, {kind, d, n: kind.startsWith('swap') ? 1 : kind === 'remove' ? Math.min(n, left) : n, withB: !mb || mb.checked}); };
+  });
+}
+function applyMove(t, {kind, d, n, withB, newTo}){
+  let map, from = t.from, to = t.to, what;
+  if(kind === 'add'){ map = x => x >= d ? addDays(x, n) : x; to = addDays(t.to, n); what = `added ${n === 1 ? 'a day' : n + ' days'} before ${nice(d)}`; }
+  else if(kind === 'remove'){ const end = addDays(d, n); map = x => x < d ? x : x < end ? null : addDays(x, -n); to = addDays(t.to, -n);
+    if(to < from) return toast('A trip needs at least one day'); what = `took out ${n === 1 ? nice(d) : nice(d) + ' to ' + nice(addDays(d, n - 1))}`; }
+  else if(kind === 'swapPrev' || kind === 'swapNext'){ const o = addDays(d, kind === 'swapPrev' ? -1 : 1); map = x => x === d ? o : x === o ? d : x; what = `swapped ${nice(d)} and ${nice(o)}`; }
+  else { const k = kind === 'later' ? n : kind === 'earlier' ? -n : n; map = x => addDays(x, k); from = addDays(t.from, k); to = newTo || addDays(t.to, k);
+    what = kind === 'shift' ? `moved the plans to start ${nice(from)}` : `moved the whole trip ${Math.abs(k)} day${Math.abs(k) === 1 ? '' : 's'} ${k > 0 ? 'later' : 'earlier'}`; }
+  const swap = kind.startsWith('swap');
+  // Days
+  const rows = Object.values(D.days).filter(r => r.trip === t.id), before = rows.map(r => ({...r}));
+  const puts = [], newIds = new Set();
+  rows.forEach(r => { const nd = map(r.date); if(nd && nd !== r.date){ const nr = {...r, id:t.id + '_' + nd, date:nd}; puts.push(nr); newIds.add(nr.id); } });
+  const dels = rows.filter(r => map(r.date) !== r.date && !newIds.has(r.id)).map(r => r.id);
+  dels.forEach(id => delete D.days[id]); puts.forEach(r => D.days[r.id] = r);
+  puts.forEach(r => put('trip_days', r)); dels.forEach(id => del('trip_days', id));
+  // Bookings (a stay that runs over the moved day stretches or shrinks; one wholly on a removed day stays put)
+  const bBefore = [], skipped = [];
+  if(withB) ofTrip(D.bookings, t.id).filter(b => b.status !== 'cancelled').forEach(b => {
+    let f2, t2;
+    if(swap){ if(b.kind === 'stay' || !b.from) return; f2 = map(b.from); if(f2 === b.from) return; t2 = b.to ? addDays(b.to, daysBetween(b.from, f2)) : b.to; }
+    else { const fm = b.from ? map(b.from) : b.from, tm = b.to ? map(b.to) : b.to;
+      if(b.from && fm === null && (b.kind !== 'stay' || tm === null || (tm || d) <= d)){ skipped.push(b); return; }
+      f2 = fm === null ? d : fm; t2 = tm === null ? d : tm; if(b.kind === 'stay' && f2 && t2 && t2 <= f2){ skipped.push(b); return; } }
+    if(f2 === b.from && t2 === b.to) return;
+    bBefore.push({id:b.id, from:b.from || '', to:b.to || ''}); Object.assign(b, {from:f2, to:t2}); patch('trip_bookings', b.id, {from:f2, to:t2});
+  });
+  // Attachments on a day go with it (one on a removed day moves to the whole trip)
+  const fBefore = [];
+  ofTrip(D.files, t.id).filter(f => (f.about || '').startsWith('d:')).forEach(f => { const nd = map(f.about.slice(2)), about = nd ? 'd:' + nd : '';
+    if(about !== f.about){ fBefore.push({id:f.id, about:f.about}); f.about = about; patch('trip_files', f.id, {about}); } });
+  const tBefore = {from:t.from, to:t.to};
+  if(from !== t.from || to !== t.to){ Object.assign(t, {from, to}); patch('trip_trips', t.id, {from, to}); }
+  travelOpen.clear(); logIt(t.id, what); render();
+  toast(`Done: ${what}${skipped.length ? `. ${skipped.length} booking${skipped.length === 1 ? '' : 's'} on the removed day didn’t move` : ''}`, () => {
+    puts.forEach(r => { if(!before.some(o => o.id === r.id)){ delete D.days[r.id]; del('trip_days', r.id); } });
+    before.filter(r => dels.includes(r.id) || newIds.has(r.id)).forEach(r => { D.days[r.id] = r; put('trip_days', r); });
+    bBefore.forEach(x => { const b = D.bookings.find(y => y.id === x.id); if(b) Object.assign(b, {from:x.from, to:x.to}); patch('trip_bookings', x.id, {from:x.from, to:x.to}); });
+    fBefore.forEach(x => { const f = D.files.find(y => y.id === x.id); if(f) f.about = x.about; patch('trip_files', x.id, {about:x.about}); });
+    if(tBefore.from !== t.from || tBefore.to !== t.to){ Object.assign(t, tBefore); patch('trip_trips', t.id, tBefore); }
+    logIt(t.id, `undid: ${what}`); render(); toast('Undone ✓');
   });
 }
 function confirmSheet(title, text, yes, onYes){
@@ -639,7 +724,10 @@ function copyPackSheet(t){
 
 /* ---------- Toast ---------- */
 let toastT = null;
-function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600); }
+let undoFn = null;
+function toast(msg, undo){ const el = $('#toast'); el.textContent = msg; undoFn = undo || null; el.classList.toggle('act', !!undo);
+  if(undo){ const b = document.createElement('button'); b.type = 'button'; b.dataset.undo = ''; b.textContent = 'Undo'; el.appendChild(b); }
+  el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show', 'act'); undoFn = null; }, undo ? 9000 : 2600); }
 
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
@@ -659,6 +747,10 @@ document.addEventListener('click', e => {
   if(d.tolist){ const it = D.items.find(x => x.id === d.tolist); if(it) toOurList(trip, it); return; }
   if(d.travel){ travelOpen.add(d.travel); render(); const to = document.getElementById(`c-${d.travel}-whereTo`); if(to) to.focus(); return; }
   if(d.estimate){ return estimateDrive(trip, d.estimate); }
+  if(d.moveday){ return moveSheet(trip, d.moveday); }
+  if(d.mode){ const [day, m] = d.mode.split('|'), id = trip.id + '_' + day; D.days[id] = {...(D.days[id] || {}), id, trip:trip.id, date:day, mode:m}; put('trip_days', D.days[id]);
+    logIt(trip.id, `marked ${nice(day)} as ${{drive:'a driving day', fly:'a flying day', other:'travel by other means'}[m]}`); return render(); }
+  if(d.undo != null){ const u = undoFn; undoFn = null; $('#toast').classList.remove('show', 'act'); if(u) u(); return; }
   if(d.copypack) return copyPackSheet(trip);
   if(d.openfile){ const f = D.files.find(x => x.id === d.openfile); if(f) fileSheet(trip, f); return; }
   if(d.attachto != null){ return pickFiles(trip, d.attachto); }
