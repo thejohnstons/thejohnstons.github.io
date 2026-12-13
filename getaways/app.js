@@ -7,6 +7,7 @@
    plan together and see each other's changes as they happen.
    ===================================================================== */
 import * as F from '/family.js';
+import { PAST_WRITES } from './past.js';
 
 const $ = s => document.querySelector(s);
 const esc = F.esc;
@@ -39,7 +40,7 @@ const LISTS = [['todo','To book & do','✅'],['pack','Packing','🧳'],['buy','T
 
 /* ---------- State ---------- */
 let user = null, me = 'Someone';
-let D = {trips:[], days:{}, bookings:[], costs:[], items:[], credits:[], log:[], goals:[], goallog:[]};
+let D = {trips:[], days:{}, bookings:[], costs:[], items:[], credits:[], log:[], files:[], goals:[], goallog:[]};
 let route = {trip:null, tab:'days', list:'todo'};
 let pendingRender = false, narrow = window.innerWidth < 821;
 
@@ -60,7 +61,7 @@ const curOpts = (t, sel) => ['AUD', ...(t.cur2 ? [t.cur2] : [])].map(c => `<opti
 
 function budget(t){
   const rows = [];
-  ofTrip(D.bookings, t.id).forEach(b => { const total = aud(b.cost, b.cur, t); const paid = b.status === 'paid' ? total : aud(b.paid, b.cur, t);
+  ofTrip(D.bookings, t.id).filter(b => b.status !== 'cancelled').forEach(b => { const total = aud(b.cost, b.cur, t); const paid = b.status === 'paid' ? total : aud(b.paid, b.cur, t);
     rows.push({cat:kindOf(b.kind)[3], name:b.name || kindOf(b.kind)[1], amount:total, paid:Math.min(paid, total || paid), src:'booking', id:b.id, priced:num(b.cost) > 0}); });
   ofTrip(D.costs, t.id).forEach(c => { const total = aud(c.amount, c.cur, t); rows.push({cat:c.cat || 'other', name:c.name, amount:total, paid:c.paid ? total : 0, src:'cost', id:c.id, priced:num(c.amount) > 0}); });
   const dayTotal = range(t.from, t.to).reduce((s, d) => s + num((D.days[t.id + '_' + d] || {}).cost), 0);
@@ -108,17 +109,17 @@ function home(){
   const up = D.trips.filter(t => !t.to || t.to >= TODAY()).sort((a, b) => (a.from || '9') < (b.from || '9') ? -1 : 1);
   const past = D.trips.filter(t => t.to && t.to < TODAY()).sort((a, b) => a.from < b.from ? 1 : -1);
   const card = (t, i) => { const bud = budget(t), n = range(t.from, t.to).length, until = t.from ? daysBetween(TODAY(), t.from) : null, bg = t.colour || TRIP_BG[i % TRIP_BG.length];
-    const when = until == null ? 'Dates to pick' : until > 60 ? `${Math.round(until / 30.4)} months to go` : until > 1 ? `${until} days to go` : until >= 0 ? 'Almost time!' : 'Happening now';
+    const when = until == null ? 'Dates to pick' : t.to && t.to < TODAY() ? `Past trip · ${parseD(t.from).getFullYear()}` : until > 60 ? `${Math.round(until / 30.4)} months to go` : until > 1 ? `${until} days to go` : until >= 0 ? 'Almost time!' : 'Happening now';
     return `<a class="trip" href="#trip/${esc(t.id)}/days" style="background:var(--${bg})">${sticker(i, 'olive')}
       <p class="mono">${esc(when)}</p><h2>${esc(t.name)}</h2>
       <p style="margin:0;font-weight:500">${t.from ? `${nice(t.from, 1)} – ${nice(t.to, 1)} · ${n} days` : 'No dates yet'}</p>
       ${(t.places||[]).length ? `<div class="chips" style="margin:10px 0">${t.places.map(p => `<span class="chip">${esc(p)}</span>`).join('')}</div>` : '<div style="height:10px"></div>'}
       <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>${money(bud.planned)} planned</span><span>${money(bud.paid)} paid</span></div>
       <div class="bar" style="margin-top:6px"><i style="width:${bud.planned ? Math.min(100, bud.paid / bud.planned * 100) : 0}%"></i></div>
-      <p style="margin:8px 0 0;font-size:13px">${toBook(t)} to book or do${bud.toPrice ? ` · ${bud.toPrice} costs to price` : ''}</p></a>`; };
+      <p style="margin:8px 0 0;font-size:13px">${t.to && t.to < TODAY() ? `${n} days of plans to look back on` : `${toBook(t)} to book or do${bud.toPrice ? ` · ${bud.toPrice} costs to price` : ''}`}</p></a>`; };
   return `<p class="mono">Thea &amp; Nathan · planning together</p><h1 class="big" style="color:var(--hot);margin-bottom:4px">Our getaways</h1>
     <p class="note" style="margin-top:0">Every trip, day by day, with the budget, bookings and lists in one place.</p>
-    ${up.length ? `<div class="trips">${up.map(card).join('')}</div>` : '<div class="card butter"><b>No getaways yet.</b><p class="note" style="margin:4px 0 0">Tap below to plan your first one: pick the dates and Getaways makes a row for every day.</p></div>'}
+    ${up.length ? `<div class="trips">${up.map(card).join('')}</div>` : '<div class="card butter"><b>No upcoming getaways yet.</b><p class="note" style="margin:4px 0 0">Tap below to plan your first one: pick the dates and Getaways makes a row for every day.</p></div>'}
     <button class="btn dash wide" type="button" id="newTrip" style="max-width:520px">+ Plan a new getaway</button>
     ${past.length ? `<h2 class="mono" style="margin:28px 0 10px">Past trips</h2><div class="trips">${past.map((t, i) => card(t, i + up.length)).join('')}</div>` : ''}`;
 }
@@ -127,10 +128,10 @@ function home(){
 function tripView(t){
   const n = range(t.from, t.to).length, until = t.from ? daysBetween(TODAY(), t.from) : null;
   const tab = route.tab;
-  const tabs = [['days','Day by day','🗓️'],['budget','Budget','💰'],['bookings','Bookings','🏡'],['lists','Lists','✅']];
-  let body = tab === 'budget' ? budgetTab(t) : tab === 'bookings' ? bookingsTab(t) : tab === 'lists' ? listsTab(t) : daysTab(t);
+  const tabs = [['days','Day by day','🗓️'],['budget','Budget','💰'],['bookings','Bookings','🏡'],['lists','Lists','✅'],['files','Files','📎']];
+  let body = tab === 'budget' ? budgetTab(t) : tab === 'bookings' ? bookingsTab(t) : tab === 'lists' ? listsTab(t) : tab === 'files' ? filesTab(t) : daysTab(t);
   return `<div class="thead"><div><p class="mono"><a href="#" style="text-decoration:none">‹ All getaways</a>${until != null && until > 0 ? ` · ${until > 60 ? Math.round(until / 30.4) + ' months' : until + ' days'} to go` : ''}</p>
-      <h1 class="big">${esc(t.name)}</h1></div>
+      <h1 class="big">${esc(t.name)}</h1>${t.note ? `<p class="note" style="margin:4px 0 0;max-width:60ch">${esc(t.note)}</p>` : ''}${t.by === 'Spreadsheet' ? '<p class="note" style="margin:2px 0 0">📄 Brought in from the old spreadsheet.</p>' : ''}</div>
     <div class="dates">
       <div><span class="l" style="margin-top:0">From</span><button class="dbtn" type="button" data-dates="${esc(t.id)}">${t.from ? nice(t.from, 1) : 'Pick dates'} <span aria-hidden="true">▾</span></button></div>
       <div><span class="l" style="margin-top:0">To</span><button class="dbtn" type="button" data-dates="${esc(t.id)}">${t.to ? nice(t.to, 1) : 'Pick dates'} <span aria-hidden="true">▾</span></button></div>
@@ -145,7 +146,7 @@ function sideBar(t){
   const bud = budget(t), dl = deadlines(t).filter(x => x.date >= addDays(TODAY(), -1)).slice(0, 5), log = ofTrip(D.log, t.id).sort((a, b) => b.at - a.at).slice(0, 6);
   const jar = D.goals.find(g => /holiday/i.test(g.name || '')), jarBal = jar ? num(jar.start) + D.goallog.filter(x => x.goal === jar.id).reduce((s, x) => s + num(x.amt), 0) : null;
   return `<div class="card butter"><p class="mono">Running budget</p><p class="money">${money(bud.planned)}</p>
-      <p style="margin:0 0 8px;font-size:13px">planned · ${money(bud.paid)} paid${bud.toPrice ? ` · ${bud.toPrice} to price` : ''}</p>
+      <p style="margin:0 0 8px;font-size:13px">planned · ${money(bud.paid)} paid${bud.toPrice && !(t.to && t.to < TODAY()) ? ` · ${bud.toPrice} to price` : ''}</p>
       ${jar ? `<p style="margin:0;font-size:13px">🫙 Holiday jar in Our Budget: <b>${money(jarBal)}</b></p>` : ''}
       <button class="link" type="button" data-tab="budget">See the budget ›</button></div>
     ${dl.length ? `<div class="card"><p class="mono" style="margin-bottom:6px">Coming up</p>${dl.map(x => `<div class="row"><span class="tag ${daysBetween(TODAY(), x.date) <= 14 ? 'warn' : 'mid'}">${dm(x.date)}</span><span class="grow" style="font-size:13.5px">${esc(x.text)}</span></div>`).join('')}</div>` : ''}
@@ -172,41 +173,72 @@ function stayCell(t, d){
       <span class="s">${first ? `Check in · ${nights} night${nights === 1 ? '' : 's'}${num(b.cost) ? ' · ' + money(aud(b.cost, b.cur, t)) : ''}` : 'continued'}</span></div>`; };
   return `${s.map(one).join('')}${out.map(b => `<span class="s">Check out: ${esc(b.name || 'stay')}</span>`).join('')}${!s.length ? `<button class="link" type="button" data-newbook="stay|${d}" style="font-size:12.5px;padding:2px 0">+ stay</button>` : ''}`;
 }
+/* ---------- Where we'll be: a place, or "from → to" on travel days ----------
+   Older entries saved as "A → B" in one box are read the same way. */
+function whereOf(r){
+  if(r.whereTo != null && r.whereTo !== '') return {from:(r.where || '').trim(), to:r.whereTo.trim()};
+  const w = String(r.where || ''), i = w.lastIndexOf('→');
+  return i >= 0 ? {from:w.slice(0, i).trim(), to:w.slice(i + 1).trim()} : {from:w.trim(), to:''};
+}
+const whereText = r => { const w = whereOf(r); return w.to ? `${w.from} → ${w.to}` : w.from; };
+// Where you'll be at the start of a day: the stay you wake up in, else where the day before ended
+function startPlace(t, d){
+  const stay = staysOn(t, addDays(d, -1))[0]; if(stay && stay.place) return stay.place;
+  const prev = D.days[t.id + '_' + addDays(d, -1)]; if(prev){ const w = whereOf(prev); return w.to || w.from; }
+  return '';
+}
+let travelOpen = new Set();
+function whereCell(t, d){
+  const r = D.days[t.id + '_' + d] || {}, w = whereOf(r), stay = staysOn(t, d)[0], start = startPlace(t, d);
+  const nextStay = stay && stay.from === d && stay.place && stay.place !== start ? stay.place : '';
+  const moving = w.to || travelOpen.has(d), list = `places-${esc(t.id)}`;
+  const phFrom = start || (stay && stay.place) || '', phTo = nextStay || 'to…';
+  return `<div class="wh${moving ? ' mv' : ''}"><label class="sr" for="c-${d}-where">Where we’ll be${moving ? ' (from)' : ''}, ${nice(d)}</label><input class="c" id="c-${d}-where" list="${list}" data-day="${d}" data-f="where" value="${esc(w.from)}" placeholder="${esc(phFrom)}" autocomplete="off">
+    ${moving ? `<span class="to"><span class="arr" aria-hidden="true">→</span><label class="sr" for="c-${d}-whereTo">Travelling to, ${nice(d)}</label><input class="c" id="c-${d}-whereTo" list="${list}" data-day="${d}" data-f="whereTo" value="${esc(w.to)}" placeholder="${esc(phTo)}" autocomplete="off"></span>`
+      : `<button class="link mvbtn" type="button" data-travel="${d}" title="Travelling somewhere this day?">→ travel day</button>`}</div>`;
+}
+// Bookings on a day (flights, car, activities…) show where they belong in the plan
+function bookingChips(t, d, kinds){
+  return ofTrip(D.bookings, t.id).filter(b => kinds.includes(b.kind) && b.from === d && b.status !== 'cancelled')
+    .map(b => `<button class="chip bk" type="button" data-book="${esc(b.id)}">${kindOf(b.kind)[2]} ${esc(b.name || kindOf(b.kind)[1])}${b.time ? ' · ' + esc(b.time) : ''}</button>`).join('');
+}
+
 const FIELDS = [['where','Where we’ll be'],['travel','Travel'],['doing','What we’re doing'],['food','Food'],['cost','Cost (AUD)'],['notes','Notes']];
 function cell(t, d, f, v, ph){
   const id = `c-${d}-${f}`, lab = `<label class="sr" for="${id}">${FIELDS.find(x => x[0] === f)[1]}, ${nice(d)}</label>`;
   if(f === 'cost') return lab + `<input class="c n" id="${id}" inputmode="decimal" data-day="${d}" data-f="cost" value="${v ? esc(v) : ''}" placeholder="–">`;
-  if(f === 'where') return lab + `<input class="c" id="${id}" list="places-${esc(t.id)}" data-day="${d}" data-f="where" value="${esc(v || '')}" placeholder="${esc(ph || '')}" autocomplete="off">`;
+  if(f === 'where' && (String(v || '').length > 14 || /→/.test(v || ''))) return lab + `<textarea class="c" id="${id}" rows="1" data-day="${d}" data-f="where" placeholder="${esc(ph || '')}">${esc(v || '')}</textarea>`;
+  if(f === 'where') return lab + `<input class="c" id="${id}" list=""places-${esc(t.id)}" data-day="${d}" data-f="where" value="${esc(v || '')}" placeholder="${esc(ph || '')}" autocomplete="off">`;
   return lab + `<textarea class="c" id="${id}" rows="1" data-day="${d}" data-f="${f}" placeholder="${esc(ph || '')}">${esc(v || '')}</textarea>`;
 }
 function daysTab(t){
   const days = range(t.from, t.to);
   if(!days.length) return `<div class="card butter"><b>Pick your dates first.</b><p class="note">Tap From or To above. You’ll get a row for every day, ready for where you’ll be, travel, stays and plans.</p><button class="btn" type="button" data-dates="${esc(t.id)}">Pick dates</button></div>`;
-  const places = [...new Set([...(t.places || []), ...days.map(d => (D.days[t.id + '_' + d] || {}).where).filter(Boolean)])];
+  const places = [...new Set([...(t.places || []), ...ofTrip(D.bookings, t.id).map(b => b.place), ...days.flatMap(d => { const w = whereOf(D.days[t.id + '_' + d] || {}); return [w.from, w.to]; })].filter(x => x && !/→/.test(x)))];
   const dl = `<datalist id="places-${esc(t.id)}">${places.map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
-  const aside = Object.values(D.days).filter(x => x.trip === t.id && (x.date < t.from || x.date > t.to) && ['where','travel','doing','food','cost','notes'].some(f => x[f]));
+  const aside = Object.values(D.days).filter(x => x.trip === t.id && (x.date < t.from || x.date > t.to) && ['where','whereTo','travel','doing','food','cost','notes'].some(f => x[f]));
   const total = days.reduce((s, d) => s + num((D.days[t.id + '_' + d] || {}).cost), 0);
   const setAside = aside.length ? `<div class="card lilac" style="margin-top:14px"><p class="mono" style="margin-bottom:6px">Set aside: outside your dates (${aside.length})</p>
       <p class="note" style="margin-top:0">Plans from days you took off. They come back if the dates cover them again.</p>
-      ${aside.sort((a, b) => a.date < b.date ? -1 : 1).map(x => `<div class="row"><span class="grow"><b>${nice(x.date, 1)}</b><span class="s">${esc([x.where, x.travel, x.doing, x.notes].filter(Boolean).join(' · '))}</span></span><button class="btn soft sm" type="button" data-del="trip_days|${esc(x.id)}">Delete</button></div>`).join('')}</div>` : '';
+      ${aside.sort((a, b) => a.date < b.date ? -1 : 1).map(x => `<div class="row"><span class="grow"><b>${nice(x.date, 1)}</b><span class="s">${esc([whereText(x), x.travel, x.doing, x.notes].filter(Boolean).join(' · '))}</span></span><button class="btn soft sm" type="button" data-del="trip_days|${esc(x.id)}">Delete</button></div>`).join('')}</div>` : '';
   if(narrow){
     return dl + days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0];
-      return `<div class="dcard"><header><b class="mono" style="font-size:12px">${nice(d)}</b><span style="font-size:13px">Day ${i + 1}</span></header><div class="b">
-        <label for="c-${d}-where">Where we’ll be</label>${cell(t, d, 'where', r.where, stay ? stay.place || '' : '').replace(/<label[^>]*>.*?<\/label>/, '')}
-        <label for="c-${d}-travel">Travel</label>${cell(t, d, 'travel', r.travel, 'Flights, drives, times').replace(/<label[^>]*>.*?<\/label>/, '')}
+      return `<div class="dcard${whereOf(r).to ? ' mvday' : ''}"><header><b class="mono" style="font-size:12px">${nice(d)}</b><span style="font-size:13px">Day ${i + 1}</span></header><div class="b">
+        <label>Where we’ll be</label>${whereCell(t, d)}
+        <label for="c-${d}-travel">Travel</label>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel, 'Flights, drives, times').replace(/<label[^>]*>.*?<\/label>/, '')}
         <label>Stay</label><div style="padding:2px 6px;font-size:14px">${stayCell(t, d)}</div>
-        <label for="c-${d}-doing">What we’re doing</label>${cell(t, d, 'doing', r.doing, '').replace(/<label[^>]*>.*?<\/label>/, '')}
+        <label for="c-${d}-doing">What we’re doing</label>${bookingChips(t, d, ['activity','other'])}${cell(t, d, 'doing', r.doing, '').replace(/<label[^>]*>.*?<\/label>/, '')}
         <label for="c-${d}-food">Food</label>${cell(t, d, 'food', r.food, '').replace(/<label[^>]*>.*?<\/label>/, '')}
         <label for="c-${d}-cost">Cost (AUD)</label>${cell(t, d, 'cost', r.cost).replace(/<label[^>]*>.*?<\/label>/, '')}
         <label for="c-${d}-notes">Notes</label>${cell(t, d, 'notes', r.notes, '').replace(/<label[^>]*>.*?<\/label>/, '')}
       </div></div>`; }).join('') + `<p class="note">Day-by-day costs: <b>${money(total)}</b>. They’re added to the budget.</p>` + setAside;
   }
-  return dl + `<div class="tw"><table class="days"><thead><tr><th scope="col" style="width:8%">DATE</th><th scope="col" style="width:4%">DAY</th><th scope="col" style="width:13%">WHERE WE’LL BE</th><th scope="col" style="width:13%">TRAVEL</th><th scope="col" style="width:13%">STAY</th><th scope="col" style="width:19%">WHAT WE’RE DOING</th><th scope="col" style="width:11%">FOOD</th><th scope="col" style="width:6%;text-align:right">COST</th><th scope="col" style="width:13%">NOTES</th></tr></thead><tbody>
+  return dl + `<div class="tw"><table class="days"><thead><tr><th scope="col" style="width:8%">DATE</th><th scope="col" style="width:4%">DAY</th><th scope="col" style="width:16%">WHERE WE’LL BE</th><th scope="col" style="width:12%">TRAVEL</th><th scope="col" style="width:13%">STAY</th><th scope="col" style="width:17%">WHAT WE’RE DOING</th><th scope="col" style="width:11%">FOOD</th><th scope="col" style="width:6%;text-align:right">COST</th><th scope="col" style="width:13%">NOTES</th></tr></thead><tbody>
     ${days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0], wk = i && parseD(d).getDay() === 1;
-      return `<tr class="${wk ? 'wk' : ''}"><td class="dd">${dm(d)}</td><td class="dw">${short(d)}</td><td>${cell(t, d, 'where', r.where, stay ? stay.place || '' : '')}</td><td>${cell(t, d, 'travel', r.travel)}</td><td class="stay">${stayCell(t, d)}</td>
-        <td>${cell(t, d, 'doing', r.doing)}</td><td>${cell(t, d, 'food', r.food)}</td><td>${cell(t, d, 'cost', r.cost)}</td><td>${cell(t, d, 'notes', r.notes)}</td></tr>`; }).join('')}
+      return `<tr class="${wk ? 'wk' : ''}${whereOf(r).to ? ' mvday' : ''}"><td class="dd">${dm(d)}${clipFor(t, 'd:' + d)}</td><td class="dw">${short(d)}</td><td>${whereCell(t, d)}</td><td>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel)}</td><td class="stay">${stayCell(t, d)}</td>
+        <td>${bookingChips(t, d, ['activity','other'])}${cell(t, d, 'doing', r.doing)}</td><td>${cell(t, d, 'food', r.food)}</td><td>${cell(t, d, 'cost', r.cost)}</td><td>${cell(t, d, 'notes', r.notes)}</td></tr>`; }).join('')}
     </tbody><tfoot><tr><td>Total</td><td><br></td><td>${places.length} place${places.length === 1 ? '' : 's'}</td><td><br></td><td>${(n => n + (n === 1 ? ' stay' : ' stays'))(ofTrip(D.bookings, t.id).filter(b => b.kind === 'stay').length)}</td><td><br></td><td><br></td><td class="r num">${money(total)}</td><td style="font-weight:500;font-size:13px">Budget: ${money(budget(t).planned)}</td></tr></tfoot></table></div>
-    <p class="note">Click any box to type. “Where we’ll be” suggests places you’ve used. Stays come from the Bookings tab, so add each Airbnb once and it shows on every night.</p>${setAside}`;
+    <p class="note">Click any box to type. Tap “→ travel day” to say you’re going from one place to another; the next day starts where you ended up. Bookings show on their days: stays on every night, flights and the car under Travel, activities under What we’re doing.</p>${setAside}`;
 }
 
 /* ---------- Budget ---------- */
@@ -240,7 +272,7 @@ function bookingsTab(t){
     return `<div class="card" style="display:flex;gap:12px;align-items:flex-start"><span class="av" style="width:44px;height:44px;border-radius:14px;background:var(--${{stay:'blush',flight:'sky',car:'butter',activity:'olive'}[b.kind] || 'lilac'});flex:none" aria-hidden="true">${k[2]}</span>
       <div class="grow"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:15px">${esc(b.name || k[1])}</b><b class="num">${num(b.cost) ? money(aud(b.cost, b.cur, t)) + (b.cur && b.cur !== 'AUD' ? ` <span class="s" style="display:inline">(${esc(b.cur)} ${num(b.cost).toLocaleString('en-AU')})</span>` : '') : '<span class="s" style="display:inline">no price yet</span>'}</b></div>
         <span class="s">${esc([dates, b.place, b.ref ? 'Ref ' + b.ref : ''].filter(Boolean).join(' · '))}</span>
-        <div class="chips" style="margin-top:6px">${status(b)}${b.cancelBy ? `<span class="tag ${b.cancelBy < addDays(TODAY(), 14) && b.cancelBy >= TODAY() ? 'warn' : ''}">Free cancel until ${dm(b.cancelBy)}</span>` : ''}${b.payBy && b.status !== 'paid' ? `<span class="tag ${b.payBy < addDays(TODAY(), 14) ? 'warn' : 'mid'}">Pay ${esc(b.payNote || 'the rest')} by ${dm(b.payBy)}</span>` : ''}</div>
+        <div class="chips" style="margin-top:6px">${status(b)}${clipFor(t, 'b:' + b.id)}${b.cancelBy ? `<span class="tag ${b.cancelBy < addDays(TODAY(), 14) && b.cancelBy >= TODAY() ? 'warn' : ''}">Free cancel until ${dm(b.cancelBy)}</span>` : ''}${b.payBy && b.status !== 'paid' ? `<span class="tag ${b.payBy < addDays(TODAY(), 14) ? 'warn' : 'mid'}">Pay ${esc(b.payNote || 'the rest')} by ${dm(b.payBy)}</span>` : ''}</div>
         ${b.notes ? `<p class="note" style="margin:6px 0 0">${esc(b.notes)}</p>` : ''}
         <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">${b.link ? `<a class="link" href="${esc(b.link)}" target="_blank" rel="noopener">Open link ↗</a>` : ''}<button class="link" type="button" data-book="${esc(b.id)}">Edit</button></div></div></div>`; };
   const groups = KINDS.map(k => ({k, list:bs.filter(b => (b.kind || 'other') === k[0]).sort((a, b) => (a.from || '') < (b.from || '') ? -1 : 1)}));
@@ -248,7 +280,7 @@ function bookingsTab(t){
     ${bs.length ? groups.filter(g => g.list.length).map(g => `<h2 class="mono" style="margin:16px 0 8px">${({stay:'Stays', flight:'Flights', car:'Car & transport', activity:'Activities & tickets', other:'Other'})[g.k[0]]} · ${g.list.length}</h2>${g.list.map(card).join('')}`).join('') : '<div class="card butter"><b>Nothing booked yet.</b><p class="note" style="margin:4px 0 0">Add stays (paste the Airbnb link), flights, the hire car and activities. Add cancel-by and pay-by dates and they show in Coming up.</p></div>'}
     <h2 class="mono" style="margin:24px 0 8px">Credits &amp; refunds</h2>
     <div class="card" style="padding:4px 12px">${cr.length ? cr.map(c => `<div class="row" style="flex-wrap:wrap"><span class="grow" style="min-width:180px"><b>${esc(c.what)}</b><span class="s">${esc([c.ref ? 'Ref ' + c.ref : '', c.validUntil ? 'Valid until ' + nice(c.validUntil, 1) : '', c.note].filter(Boolean).join(' · '))}</span></span>
-        <span class="r"><b class="num">${money(num(c.credit) - num(c.used))} left</b><span class="s">${money(c.credit)} credit · ${money(c.used)} used</span></span><button class="link" type="button" data-credit="${esc(c.id)}">Edit</button></div>`).join('') : '<p class="note">Flight credits, vouchers and refunds you’re waiting on, with the amount used, valid-until date and reference number.</p>'}
+        ${num(c.credit) ? `<span class="r"><b class="num">${money(num(c.credit) - num(c.used))} left</b><span class="s">${money(c.credit)} credit · ${money(c.used)} used</span></span>` : ''}<button class="link" type="button" data-credit="${esc(c.id)}">Edit</button></div>`).join('') : '<p class="note">Flight credits, vouchers and refunds you’re waiting on, with the amount used, valid-until date and reference number.</p>'}
       <button class="btn soft sm" type="button" data-credit="" style="margin:8px 0">+ Add a credit or refund</button></div>`;
 }
 
@@ -273,6 +305,103 @@ function listsTab(t){
   return `<div class="chips" style="margin-bottom:14px" role="tablist" aria-label="Lists">${LISTS.map(([k, l, e]) => { const n = ofTrip(D.items, t.id).filter(i => i.list === k && !i.done).length;
       return `<button class="chip" type="button" role="tab" aria-pressed="${L === k}" aria-selected="${L === k}" data-list="${k}"><span aria-hidden="true">${e}</span> ${l}${n ? ` · ${n}` : ''}</button>`; }).join('')}</div>${body}`;
 }
+
+/* ---------- Screenshots & files ----------
+   Each file is two documents: trip_files (name, a small thumbnail, what it's about) and
+   trip_filedata (the file itself), which only loads when someone opens it. A Firestore document
+   holds up to about 1 MB, so screenshots are resized and compressed; PDFs and other files up to
+   about 650 KB fit. Bigger files can go in as a link (Google Drive, Dropbox, email…). */
+const MAXDATA = 900000;
+const filesAbout = (t, about) => ofTrip(D.files, t.id).filter(f => f.about === about);
+function clipFor(t, about){ const fs = filesAbout(t, about); if(!fs.length) return '';
+  return ` <button class="chip" type="button" data-openfile="${esc(fs[0].id)}" title="${esc(fs.map(f => f.name).join(', '))}" style="min-height:26px;padding:1px 8px;font-size:12px">📎${fs.length > 1 ? ' ' + fs.length : ''}</button>`; }
+function aboutLabel(t, about){
+  if(!about) return 'The whole trip';
+  if(about.startsWith('b:')){ const b = D.bookings.find(x => x.id === about.slice(2)); return b ? (b.name || kindOf(b.kind)[1]) : 'A booking'; }
+  if(about.startsWith('d:')) return nice(about.slice(2));
+  return '';
+}
+const aboutOptions = (t, sel) => `<option value="">The whole trip</option>${ofTrip(D.bookings, t.id).map(b => `<option value="b:${esc(b.id)}" ${sel === 'b:' + b.id ? 'selected' : ''}>${esc(kindOf(b.kind)[2] + ' ' + (b.name || kindOf(b.kind)[1]))}</option>`).join('')}${range(t.from, t.to).map(d => `<option value="d:${d}" ${sel === 'd:' + d ? 'selected' : ''}>🗓️ ${nice(d)}</option>`).join('')}`;
+function filesTab(t){
+  const fs = ofTrip(D.files, t.id).sort((a, b) => b.at - a.at);
+  const card = f => `<button type="button" class="card" data-openfile="${esc(f.id)}" style="text-align:left;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;margin:0">
+      <span style="display:block;aspect-ratio:4/3;background:var(--lilac) ${f.thumb ? `url(${f.thumb}) center/cover no-repeat` : ''};border-bottom:var(--bw) solid var(--edge);display:flex;align-items:center;justify-content:center;font-size:40px">${f.thumb ? '' : f.kind === 'link' ? '🔗' : /pdf/.test(f.type || '') ? '📄' : '📎'}</span>
+      <span style="padding:8px 10px;display:block"><b style="font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</b><span class="s">${esc(aboutLabel(t, f.about))} · ${esc(f.by || '')}</span></span></button>`;
+  return `<div class="card dashed" id="dropzone" style="text-align:center;padding:22px 16px">
+      <p style="margin:0 0 4px;font-weight:700;font-size:16px">📎 Screenshots &amp; files</p>
+      <p class="note" style="margin:0 0 12px">Drop them here, paste a screenshot (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+V), or choose them. Booking confirmations, flight details, maps, ideas…</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" type="button" data-attachto="">Choose screenshots or files</button><button class="btn soft" type="button" data-addlink="">🔗 Add a link instead</button></div>
+      <p class="note" style="margin:10px 0 0;font-size:12.5px">Screenshots are shrunk to fit. PDFs and other files can be up to about 650 KB; for bigger ones, add a link (e.g. Google Drive).</p></div>
+    ${fs.length ? `<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">${fs.map(card).join('')}</div>` : '<p class="empty">Nothing here yet.</p>'}`;
+}
+let pickAbout = '';
+function pickFiles(t, about){
+  pickAbout = about || ''; let inp = document.getElementById('filePick');
+  if(!inp){ inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'image/*,application/pdf,.pdf,.doc,.docx,.txt'; inp.id = 'filePick'; inp.hidden = true; document.body.appendChild(inp);
+    inp.addEventListener('change', () => { const tt = route.trip && tripById(route.trip); if(tt && inp.files.length) addFiles(tt, [...inp.files], pickAbout); inp.value = ''; }); }
+  inp.click();
+}
+const readURL = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+function shrink(img, max, q){ const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); }
+async function addFiles(t, files, about){
+  let added = 0;
+  for(const file of files){
+    try{
+      let data, thumb = '', kind = 'file';
+      if(/^image\//.test(file.type)){
+        kind = 'image'; const img = await loadImg(await readURL(file));
+        for(const [max, q] of [[2000, .82], [1600, .78], [1300, .72], [1000, .65]]){ data = shrink(img, max, q); if(data.length < MAXDATA) break; }
+        thumb = shrink(img, 420, .7);
+      } else data = await readURL(file);
+      if(!data || data.length > MAXDATA){ toast(`“${file.name}” is too big to keep here. Add it as a link instead (e.g. Google Drive).`); continue; }
+      const id = F.uid('f');
+      await F.put('trip_filedata', {id, trip:t.id, data});
+      await F.put('trip_files', {id, trip:t.id, name:file.name || 'Screenshot', type:file.type || '', kind, thumb, size:file.size, about:about || '', at:Date.now(), by:me});
+      added++;
+    }catch(e){ toast(`Couldn’t add “${file.name}”. Check you’re online.`); }
+  }
+  if(added){ logIt(t.id, `added ${added === 1 ? 'a file' : added + ' files'}${about ? ' to ' + aboutLabel(t, about) : ''}`); toast(added === 1 ? 'Added 📎' : `${added} files added 📎`); if(!$('#sheet').hidden && about.startsWith('b:')){ const b = D.bookings.find(x => x.id === about.slice(2)); if(b) setTimeout(() => bookingSheet(t, b), 300); } }
+}
+function linkSheet(t, about){
+  openSheet('Add a link', `<label class="l" for="ln">Name</label><input class="f" id="ln" placeholder="e.g. Flight booking confirmation">
+    <label class="l" for="lu">Link</label><input class="f" id="lu" type="url" placeholder="Paste the link (Google Drive, Dropbox, email, website…)">
+    <label class="l" for="la">About</label><select class="f" id="la">${aboutOptions(t, about)}</select>
+    <button class="btn wide" type="button" id="lgo">Add</button>`, body => {
+    body.querySelector('#lgo').onclick = () => { let url = body.querySelector('#lu').value.trim(); if(!url) return toast('Paste the link first');
+      if(!/^https?:\/\//i.test(url)) url = 'https://' + url; const name = body.querySelector('#ln').value.trim() || url.replace(/^https?:\/\//, '').slice(0, 40);
+      put('trip_files', {id:F.uid('f'), trip:t.id, name, kind:'link', url, about:body.querySelector('#la').value, at:Date.now(), by:me}); logIt(t.id, `added a link: ${name}`); closeSheet(); toast('Link added 🔗'); };
+  });
+}
+async function fileSheet(t, f){
+  openSheet(f.name, `<div id="fview" style="text-align:center;margin-bottom:10px">${f.kind === 'link' ? `<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">Open the link ↗</a>` : f.thumb ? `<img src="${f.thumb}" alt="${esc(f.name)}" style="max-width:100%;border-radius:12px;border:var(--bw) solid var(--edge)">` : '<p class="note">Loading…</p>'}</div>
+    <p class="note" style="margin:0 0 8px">Added by ${esc(f.by || 'someone')} · ${nice(F.isoDate(new Date(f.at)), 1)}</p>
+    <label class="l" for="fn">Name</label><input class="f" id="fn" value="${esc(f.name)}">
+    <label class="l" for="fa">About</label><select class="f" id="fa">${aboutOptions(t, f.about)}</select>
+    <button class="btn wide" type="button" id="fsave">Save</button>
+    <div style="display:flex;gap:10px;margin-top:10px">${f.kind === 'link' ? '' : '<button class="btn soft" type="button" id="fdl" style="flex:1;justify-content:center">Open full size</button>'}<button class="btn soft" type="button" id="fdel" style="flex:1;justify-content:center;color:#A3322A">Delete</button></div>`, body => {
+    let full = null;
+    const getFull = async () => { if(full) return full; const doc = await F.getOne('trip_filedata', f.id); full = doc && doc.data; return full; };
+    if(f.kind === 'image') getFull().then(src => { const v = body.querySelector('#fview img'); if(src && v) v.src = src; }).catch(() => {});
+    else if(f.kind === 'file') body.querySelector('#fview').innerHTML = `<p style="font-size:44px;margin:0">${/pdf/.test(f.type || '') ? '📄' : '📎'}</p>`;
+    body.querySelector('#fsave').onclick = () => { patch('trip_files', f.id, {name:body.querySelector('#fn').value.trim() || f.name, about:body.querySelector('#fa').value}); closeSheet(); toast('Saved ✓'); };
+    const dl = body.querySelector('#fdl'); if(dl) dl.onclick = async () => { const src = await getFull().catch(() => null); if(!src) return toast('Couldn’t open it. Check you’re online.');
+      const blob = await (await fetch(src)).blob(), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      if(f.kind !== 'image' && !/pdf/.test(f.type || '')) a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+    body.querySelector('#fdel').onclick = () => confirmSheet(`Delete ${f.name}?`, 'It’s removed for both of you.', 'Delete', () => { del('trip_files', f.id); if(f.kind !== 'link') del('trip_filedata', f.id); logIt(t.id, `deleted ${f.name}`); });
+  });
+}
+// Drag and drop, and pasting screenshots, anywhere on a trip page
+document.addEventListener('dragover', e => { if(route.trip && e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ e.preventDefault(); const z = $('#dropzone'); if(z) z.style.background = 'var(--butter)'; } });
+document.addEventListener('dragleave', e => { const z = $('#dropzone'); if(z && !e.relatedTarget) z.style.background = ''; });
+document.addEventListener('drop', e => { const t = route.trip && tripById(route.trip); if(!t || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault();
+  addFiles(t, [...e.dataTransfer.files], ''); if(route.tab !== 'files') go(t.id, 'files'); });
+document.addEventListener('paste', e => { const t = route.trip && tripById(route.trip); if(!t || !e.clipboardData) return;
+  const imgs = [...e.clipboardData.items].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean); if(!imgs.length) return;
+  e.preventDefault(); imgs.forEach((f, i) => { try{ Object.defineProperty(f, 'name', {value:`Screenshot ${nice(TODAY())}${imgs.length > 1 ? ' ' + (i + 1) : ''}.png`}); }catch(err){} });
+  const inSheet = !$('#sheet').hidden && $('#sheetBody [data-attachto]'), about = inSheet ? inSheet.dataset.attachto : '';
+  addFiles(t, imgs, about); if(!inSheet && route.tab !== 'files') go(t.id, 'files'); });
 
 /* ---------- Sheets ---------- */
 let sheetCleanup = null;
@@ -365,7 +494,7 @@ function tripSettings(t){
       patch('trip_trips', t.id, {name, places:body.querySelector('#sp').value.split(',').map(s => s.trim()).filter(Boolean), cur2:body.querySelector('#sc').value.trim().toUpperCase(), rate:num(body.querySelector('#sr').value), colour:col});
       logIt(t.id, 'updated the trip settings'); closeSheet(); toast('Saved ✓'); };
     body.querySelector('#sdel').onclick = () => confirmSheet(`Delete ${t.name}?`, 'This deletes the days, bookings, budget and lists for both of you. It can’t be undone.', 'Delete it', async () => {
-      const all = [['trip_days', Object.values(D.days).filter(x => x.trip === t.id)], ['trip_bookings', ofTrip(D.bookings, t.id)], ['trip_costs', ofTrip(D.costs, t.id)], ['trip_items', ofTrip(D.items, t.id)], ['trip_credits', ofTrip(D.credits, t.id)], ['trip_log', ofTrip(D.log, t.id)]];
+      const all = [['trip_days', Object.values(D.days).filter(x => x.trip === t.id)], ['trip_bookings', ofTrip(D.bookings, t.id)], ['trip_costs', ofTrip(D.costs, t.id)], ['trip_items', ofTrip(D.items, t.id)], ['trip_credits', ofTrip(D.credits, t.id)], ['trip_log', ofTrip(D.log, t.id)], ['trip_files', ofTrip(D.files, t.id)], ['trip_filedata', ofTrip(D.files, t.id)]];
       for(const [c, rows] of all) rows.forEach(r => del(c, r.id)); await del('trip_trips', t.id); go(null); toast('Deleted'); });
   });
 }
@@ -375,6 +504,8 @@ function confirmSheet(title, text, yes, onYes){
 
 function bookingSheet(t, b){
   const isNew = !b.id; b = {kind:'stay', status:'idea', cur:'AUD', ...b};
+  // New bookings start on the trip's first day (so the date picker opens on the trip, not today)
+  if(isNew && !b.from && t.from){ b.from = t.from; if(b.kind === 'stay' && !b.to) b.to = addDays(t.from, 1); }
   const k = kindOf(b.kind);
   openSheet(isNew ? `Add a ${k[1].toLowerCase()}` : `Edit ${b.name || k[1].toLowerCase()}`, `
     <span class="l">Type</span><div class="chips">${KINDS.map(x => `<button class="chip" type="button" data-kind="${x[0]}" aria-pressed="${x[0] === b.kind}"><span aria-hidden="true">${x[2]}</span> ${esc(x[1])}</button>`).join('')}</div>
@@ -391,8 +522,11 @@ function bookingSheet(t, b){
     <label class="l" for="bpn">What’s due then (optional)</label><input class="f" id="bpn" value="${esc(b.payNote || '')}" placeholder="e.g. the second half">
     <label class="l" for="br">Reference number</label><input class="f" id="br" value="${esc(b.ref || '')}">
     <label class="l" for="bno">Notes</label><textarea class="f" id="bno">${esc(b.notes || '')}</textarea>
+    ${isNew ? '' : `<span class="l">Screenshots &amp; files</span><div class="chips">${filesAbout(t, 'b:' + b.id).map(f => `<button class="chip" type="button" data-openfile="${esc(f.id)}">📎 ${esc(f.name)}</button>`).join('')}<button class="chip" type="button" data-attachto="b:${esc(b.id)}">+ Add a screenshot or file</button></div>`}
     <button class="btn wide" type="button" id="bgo">${isNew ? 'Add' : 'Save'}</button>${isNew ? '' : '<button class="btn soft wide" type="button" id="bdel">Delete</button>'}`, body => {
     let kind = b.kind, status = b.status;
+    const bf = body.querySelector('#bf'), btd = body.querySelector('#bt');
+    if(bf && btd && btd.type === 'date') bf.addEventListener('change', () => { if(bf.value && (!btd.value || btd.value <= bf.value)) btd.value = addDays(bf.value, 1); });
     body.querySelectorAll('[data-kind]').forEach(x => x.onclick = () => { const vals = collect(); bookingSheet(t, {...b, ...vals, kind:x.dataset.kind}); });
     body.querySelectorAll('[data-st]').forEach(x => x.onclick = () => { status = x.dataset.st; body.querySelectorAll('[data-st]').forEach(y => y.setAttribute('aria-pressed', String(y === x))); });
     const v = id => (body.querySelector(id) || {}).value || '';
@@ -451,7 +585,7 @@ function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.
 
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('button,a'); if(!t || t.closest('#sheet') && !t.matches('[data-close]')) return;
+  const t = e.target.closest('button,a'); if(!t || t.closest('#sheet') && !t.matches('[data-close],[data-openfile],[data-attachto]')) return;
   const d = t.dataset, trip = route.trip && tripById(route.trip);
   if(t.id === 'newTrip') return newTripSheet();
   if(t.id === 'out'){ F.logOut(); return; }
@@ -465,13 +599,27 @@ document.addEventListener('click', e => {
   if(d.book){ const b = D.bookings.find(x => x.id === d.book); if(b) bookingSheet(trip, b); return; }
   if(d.credit != null){ return creditSheet(trip, D.credits.find(x => x.id === d.credit) || {}); }
   if(d.tolist){ const it = D.items.find(x => x.id === d.tolist); if(it) toOurList(trip, it); return; }
+  if(d.travel){ travelOpen.add(d.travel); render(); const to = document.getElementById(`c-${d.travel}-whereTo`); if(to) to.focus(); return; }
   if(d.copypack) return copyPackSheet(trip);
+  if(d.openfile){ const f = D.files.find(x => x.id === d.openfile); if(f) fileSheet(trip, f); return; }
+  if(d.attachto != null){ return pickFiles(trip, d.attachto); }
+  if(d.addlink != null){ return linkSheet(trip, d.addlink); }
   if(d.suggest){ const [name, cat] = d.suggest.split('|'); put('trip_costs', {id:F.uid('c'), trip:trip.id, name, cat, amount:'', cur:'AUD', paid:false, at:Date.now()}); logIt(trip.id, `added ${name} to the budget`); return; }
   if(d.del){ const [c, id] = d.del.split('|'); const row = (c === 'trip_days' ? Object.values(D.days) : D[{trip_items:'items', trip_costs:'costs'}[c]] || []).find(x => x.id === id);
     del(c, id); if(row && c !== 'trip_days') logIt(trip.id, `removed ${row.text || row.name || 'an item'}`); return; }
 });
 document.addEventListener('change', e => {
   const el = e.target, trip = route.trip && tripById(route.trip); if(!trip || el.closest('#sheet')) return;
+  if(el.dataset.day && (el.dataset.f === 'where' || el.dataset.f === 'whereTo')){ const d = el.dataset.day, id = trip.id + '_' + d, cur = D.days[id] || {};
+    const fromEl = document.getElementById(`c-${d}-where`), toEl = document.getElementById(`c-${d}-whereTo`), w = whereOf(cur);
+    let from = fromEl ? fromEl.value.trim() : w.from; const to = toEl ? toEl.value.trim() : w.to;
+    if(to && !from) from = startPlace(trip, d);   // a travel day starts where the day before ended
+    if(from === (cur.where || '') && to === (cur.whereTo || '')) return;
+    D.days[id] = {...cur, id, trip:trip.id, date:d, where:from, whereTo:to}; put('trip_days', D.days[id]);
+    const newPlaces = [from, to].filter(p => p && !(trip.places || []).includes(p)); if(newPlaces.length) patch('trip_trips', trip.id, {places:[...(trip.places || []), ...newPlaces]});
+    if(!to) travelOpen.delete(d);
+    if(from || to) logIt(trip.id, `${to ? 'set a travel day' : 'set where you’ll be'} on ${nice(d)}: ${to ? (from || startPlace(trip, d) || '…') + ' → ' + to : from}`);
+    return; }
   if(el.dataset.day){ const d = el.dataset.day, f = el.dataset.f, id = trip.id + '_' + d, val = f === 'cost' ? (el.value.trim() ? String(num(el.value)) : '') : el.value.trim();
     const cur = D.days[id] || {}; if((cur[f] || '') === val) return;
     D.days[id] = {...cur, id, trip:trip.id, date:d, [f]:val};
@@ -507,9 +655,10 @@ function start(){
     me = F.DEMO ? 'You' : (String(u.displayName || u.email || 'Someone').split(/[ @]/)[0] || 'Someone');
     $('#gate').hidden = true; $('#shell').hidden = false; F.setOwner(u.email); F.loadStyle(u.email).then(render);
     readHash();
+    try{ await F.seedOnce('getaways-past-1', PAST_WRITES); }catch(e){ /* tries again next time */ }
     const L = (c, k, map) => F.listen(c, rows => { D[k] = map ? map(rows) : rows; if(c === 'trip_trips') loaded = true; soon(); }, () => { if(c.startsWith('trip_')) toast('Couldn’t load your getaways. Check you’re signed in.'); });
     L('trip_trips', 'trips'); L('trip_days', 'days', rows => Object.fromEntries(rows.map(r => [r.id, r]))); L('trip_bookings', 'bookings'); L('trip_costs', 'costs');
-    L('trip_items', 'items'); L('trip_credits', 'credits'); L('trip_log', 'log');
+    L('trip_items', 'items'); L('trip_credits', 'credits'); L('trip_log', 'log'); L('trip_files', 'files');
     L('budget_goals', 'goals'); L('budget_goallog', 'goallog');
     render();
   });
