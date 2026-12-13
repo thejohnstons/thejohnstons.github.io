@@ -113,7 +113,7 @@ function home(){
     return `<a class="trip" href="#trip/${esc(t.id)}/days" style="background:var(--${bg})">${sticker(i, 'olive')}
       <p class="mono">${esc(when)}</p><h2>${esc(t.name)}</h2>
       <p style="margin:0;font-weight:500">${t.from ? `${nice(t.from, 1)} – ${nice(t.to, 1)} · ${n} days` : 'No dates yet'}</p>
-      ${(t.places||[]).length ? `<div class="chips" style="margin:10px 0">${t.places.map(p => `<span class="chip">${esc(p)}</span>`).join('')}</div>` : '<div style="height:10px"></div>'}
+      ${(t.places||[]).length ? `<div class="chips" style="margin:10px 0">${(stayPlaces(t).length ? stayPlaces(t) : t.places).map(p => `<span class="chip">${esc(p)}</span>`).join('')}</div>` : '<div style="height:10px"></div>'}
       <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>${money(bud.planned)} planned</span><span>${money(bud.paid)} paid</span></div>
       <div class="bar" style="margin-top:6px"><i style="width:${bud.planned ? Math.min(100, bud.paid / bud.planned * 100) : 0}%"></i></div>
       <p style="margin:8px 0 0;font-size:13px">${t.to && t.to < TODAY() ? `${n} days of plans to look back on` : `${toBook(t)} to book or do${bud.toPrice ? ` · ${bud.toPrice} costs to price` : ''}`}</p></a>`; };
@@ -183,8 +183,11 @@ function whereOf(r){
 const whereText = r => { const w = whereOf(r); return w.to ? `${w.from} → ${w.to}` : w.from; };
 // Where you'll be at the start of a day: the stay you wake up in, else where the day before ended
 function startPlace(t, d){
-  const stay = staysOn(t, addDays(d, -1))[0]; if(stay && stay.place) return stay.place;
-  const prev = D.days[t.id + '_' + addDays(d, -1)]; if(prev){ const w = whereOf(prev); return w.to || w.from; }
+  // Look back day by day (up to the trip's start) for last night's stay or where a day ended
+  for(let k = 1, x = addDays(d, -1); k <= 60 && (!t.from || x >= t.from); k++, x = addDays(x, -1)){
+    const stay = staysOn(t, x)[0]; if(stay && stay.place) return stay.place;
+    const r = D.days[t.id + '_' + x]; if(r){ const w = whereOf(r); if(w.to || w.from) return w.to || w.from; }
+  }
   return '';
 }
 let travelOpen = new Set();
@@ -195,12 +198,67 @@ function whereCell(t, d){
   const phFrom = start || (stay && stay.place) || '', phTo = nextStay || 'to…';
   return `<div class="wh${moving ? ' mv' : ''}"><label class="sr" for="c-${d}-where">Where we’ll be${moving ? ' (from)' : ''}, ${nice(d)}</label><input class="c" id="c-${d}-where" list="${list}" data-day="${d}" data-f="where" value="${esc(w.from)}" placeholder="${esc(phFrom)}" autocomplete="off">
     ${moving ? `<span class="to"><span class="arr" aria-hidden="true">→</span><label class="sr" for="c-${d}-whereTo">Travelling to, ${nice(d)}</label><input class="c" id="c-${d}-whereTo" list="${list}" data-day="${d}" data-f="whereTo" value="${esc(w.to)}" placeholder="${esc(phTo)}" autocomplete="off"></span>`
-      : `<button class="link mvbtn" type="button" data-travel="${d}" title="Travelling somewhere this day?">→ travel day</button>`}</div>`;
+      : `<button class="link mvbtn" type="button" data-travel="${d}" title="Travelling somewhere this day?">→ travel day</button>`}${(l => l ? `<span class="nights">${esc(l.place)}: ${nightsLabel(l.nights)}</span>` : '')(legFor(t, d))}</div>`;
 }
 // Bookings on a day (flights, car, activities…) show where they belong in the plan
 function bookingChips(t, d, kinds){
   return ofTrip(D.bookings, t.id).filter(b => kinds.includes(b.kind) && b.from === d && b.status !== 'cancelled')
     .map(b => `<button class="chip bk" type="button" data-book="${esc(b.id)}">${kindOf(b.kind)[2]} ${esc(b.name || kindOf(b.kind)[1])}${b.time ? ' · ' + esc(b.time) : ''}</button>`).join('');
+}
+
+/* ---------- Nights in each place, and the drives between them ----------
+   Walks the days: a travel day ("A → B") moves you to B that night. Each place's nights are counted
+   until the next travel day. The last day of the trip has no night. */
+function legs(t){
+  const days = range(t.from, t.to), out = []; let cur = '';
+  days.forEach((d, i) => {
+    const w = whereOf(D.days[t.id + '_' + d] || {}), stay = staysOn(t, d)[0];
+    if(!cur) cur = w.from || (stay && stay.place) || '';
+    if(w.to){ cur = w.to; }
+    else if(w.from && w.from !== cur) cur = w.from;
+    else if(!w.from && stay && stay.place && stay.place !== cur) cur = stay.place;
+    if(i === days.length - 1) return;                    // no night on the last day
+    const last = out[out.length - 1];
+    if(last && last.place === cur) last.nights++; else out.push({place:cur || 'Somewhere', from:d, nights:1});
+  });
+  return out;
+}
+// The places you're actually staying (from the route), not every place you've typed while trying options
+const stayPlaces = t => [...new Set(legs(t).map(l => l.place).filter(p => p && p !== 'Somewhere'))];
+const nightsLabel = n => `${n} night${n === 1 ? '' : 's'}`;
+function legFor(t, d){ return legs(t).find(l => l.from === d); }
+const driveMins = v => { const s = String(v || ''); let m = 0; const h = s.match(/(\d+(?:\.\d+)?)\s*h/i), mm = s.match(/(\d+)\s*m/i), c = s.match(/^(\d+):(\d{2})$/);
+  if(c) return +c[1] * 60 + +c[2]; if(h) m += parseFloat(h[1]) * 60; if(mm) m += +mm[1]; if(!h && !mm && num(s)) m = num(s) * 60; return Math.round(m); };
+const fmtMins = m => m ? (Math.floor(m / 60) ? Math.floor(m / 60) + ' h' : '') + (m % 60 ? ' ' + (m % 60) + ' min' : '') : '';
+function routeCard(t){
+  const ls = legs(t); if(!ls.length || !ls.some(l => l.place !== 'Somewhere')) return '';
+  const days = range(t.from, t.to), drives = days.map(d => D.days[t.id + '_' + d] || {}).filter(r => whereOf(r).to);
+  const km = drives.reduce((s, r) => s + num(r.km), 0), mins = drives.reduce((s, r) => s + driveMins(r.drive), 0);
+  return `<div class="card" style="padding:10px 14px"><p class="mono" style="margin-bottom:6px">The route</p><div class="chips" style="align-items:center">${ls.map((l, i) => `${i ? '<span aria-hidden="true" style="color:var(--hot);font-weight:700">→</span>' : ''}<span class="chip" style="background:var(--${TRIP_BG[i % TRIP_BG.length]})">${esc(l.place)} · ${nightsLabel(l.nights)}</span>`).join('')}</div>
+    ${km || mins ? `<p class="note" style="margin:8px 0 0">🚗 ${km ? Math.round(km).toLocaleString('en-AU') + ' km' : ''}${km && mins ? ' · ' : ''}${mins ? 'about ' + fmtMins(mins) + ' of driving' : ''} across ${drives.length} travel day${drives.length === 1 ? '' : 's'}</p>` : ''}</div>`;
+}
+// Distance and drive time on a travel day (type them, or tap Estimate)
+function driveRow(t, d){
+  const r = D.days[t.id + '_' + d] || {}; if(!whereOf(r).to) return '';
+  return `<div class="dist"><span aria-hidden="true">🚗</span><label class="sr" for="c-${d}-km">Distance in km, ${nice(d)}</label><input class="c n" id="c-${d}-km" inputmode="decimal" data-day="${d}" data-f="km" value="${esc(r.km || '')}" placeholder="km"><span>km</span>
+    <label class="sr" for="c-${d}-drive">Drive time, ${nice(d)}</label><input class="c" id="c-${d}-drive" data-day="${d}" data-f="drive" value="${esc(r.drive || '')}" placeholder="drive time">
+    <button class="link" type="button" data-estimate="${d}" style="font-size:12px">Estimate</button></div>`;
+}
+async function estimateDrive(t, d){
+  const r = D.days[t.id + '_' + d] || {}, w = whereOf(r), from = w.from || startPlace(t, d), to = w.to;
+  if(!from || !to) return toast('Add where you’re going from and to first');
+  toast('Working out the drive…');
+  try{
+    const geo = async (q, cc) => { const u = `https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&q=${encodeURIComponent(q)}${cc ? '&countrycodes=' + cc : ''}`;
+      const j = await (await fetch(u, {headers:{'Accept-Language':'en-AU'}})).json(); return j && j[0]; };
+    const a = await geo(from); if(!a) return toast(`Couldn’t find ${from} on the map`);
+    const cc = a.address && a.address.country_code, b = await geo(to, cc) || await geo(to); if(!b) return toast(`Couldn’t find ${to} on the map`);
+    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`)).json();
+    const rt = j && j.routes && j.routes[0]; if(!rt) return toast('No driving route found (is there a ferry or flight in between?)');
+    const km = String(Math.round(rt.distance / 1000)), drive = fmtMins(Math.round(rt.duration / 60 / 5) * 5).trim();
+    const id = t.id + '_' + d; D.days[id] = {...(D.days[id] || {}), id, trip:t.id, date:d, km, drive}; put('trip_days', D.days[id]);
+    logIt(t.id, `estimated the drive on ${nice(d)}: ${km} km, about ${drive}`); toast(`${from} → ${to}: about ${km} km, ${drive} (without stops)`);
+  }catch(e){ toast('Couldn’t work out the drive just now. Type it in instead.'); }
 }
 
 const FIELDS = [['where','Where we’ll be'],['travel','Travel'],['doing','What we’re doing'],['food','Food'],['cost','Cost (AUD)'],['notes','Notes']];
@@ -222,10 +280,10 @@ function daysTab(t){
       <p class="note" style="margin-top:0">Plans from days you took off. They come back if the dates cover them again.</p>
       ${aside.sort((a, b) => a.date < b.date ? -1 : 1).map(x => `<div class="row"><span class="grow"><b>${nice(x.date, 1)}</b><span class="s">${esc([whereText(x), x.travel, x.doing, x.notes].filter(Boolean).join(' · '))}</span></span><button class="btn soft sm" type="button" data-del="trip_days|${esc(x.id)}">Delete</button></div>`).join('')}</div>` : '';
   if(narrow){
-    return dl + days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0];
+    return dl + routeCard(t) + days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0];
       return `<div class="dcard${whereOf(r).to ? ' mvday' : ''}"><header><b class="mono" style="font-size:12px">${nice(d)}</b><span style="font-size:13px">Day ${i + 1}</span></header><div class="b">
         <label>Where we’ll be</label>${whereCell(t, d)}
-        <label for="c-${d}-travel">Travel</label>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel, 'Flights, drives, times').replace(/<label[^>]*>.*?<\/label>/, '')}
+        <label for="c-${d}-travel">Travel</label>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel, 'Flights, drives, times').replace(/<label[^>]*>.*?<\/label>/, '')}${driveRow(t, d)}
         <label>Stay</label><div style="padding:2px 6px;font-size:14px">${stayCell(t, d)}</div>
         <label for="c-${d}-doing">What we’re doing</label>${bookingChips(t, d, ['activity','other'])}${cell(t, d, 'doing', r.doing, '').replace(/<label[^>]*>.*?<\/label>/, '')}
         <label for="c-${d}-food">Food</label>${cell(t, d, 'food', r.food, '').replace(/<label[^>]*>.*?<\/label>/, '')}
@@ -233,11 +291,11 @@ function daysTab(t){
         <label for="c-${d}-notes">Notes</label>${cell(t, d, 'notes', r.notes, '').replace(/<label[^>]*>.*?<\/label>/, '')}
       </div></div>`; }).join('') + `<p class="note">Day-by-day costs: <b>${money(total)}</b>. They’re added to the budget.</p>` + setAside;
   }
-  return dl + `<div class="tw"><table class="days"><thead><tr><th scope="col" style="width:8%">DATE</th><th scope="col" style="width:4%">DAY</th><th scope="col" style="width:16%">WHERE WE’LL BE</th><th scope="col" style="width:12%">TRAVEL</th><th scope="col" style="width:13%">STAY</th><th scope="col" style="width:17%">WHAT WE’RE DOING</th><th scope="col" style="width:11%">FOOD</th><th scope="col" style="width:6%;text-align:right">COST</th><th scope="col" style="width:13%">NOTES</th></tr></thead><tbody>
+  return dl + routeCard(t) + `<div class="tw"><table class="days"><thead><tr><th scope="col" style="width:8%">DATE</th><th scope="col" style="width:4%">DAY</th><th scope="col" style="width:16%">WHERE WE’LL BE</th><th scope="col" style="width:12%">TRAVEL</th><th scope="col" style="width:13%">STAY</th><th scope="col" style="width:17%">WHAT WE’RE DOING</th><th scope="col" style="width:11%">FOOD</th><th scope="col" style="width:6%;text-align:right">COST</th><th scope="col" style="width:13%">NOTES</th></tr></thead><tbody>
     ${days.map((d, i) => { const r = D.days[t.id + '_' + d] || {}, stay = staysOn(t, d)[0], wk = i && parseD(d).getDay() === 1;
-      return `<tr class="${wk ? 'wk' : ''}${whereOf(r).to ? ' mvday' : ''}"><td class="dd">${dm(d)}${clipFor(t, 'd:' + d)}</td><td class="dw">${short(d)}</td><td>${whereCell(t, d)}</td><td>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel)}</td><td class="stay">${stayCell(t, d)}</td>
+      return `<tr class="${wk ? 'wk' : ''}${whereOf(r).to ? ' mvday' : ''}"><td class="dd">${dm(d)}${clipFor(t, 'd:' + d)}</td><td class="dw">${short(d)}</td><td>${whereCell(t, d)}</td><td>${bookingChips(t, d, ['flight','car'])}${cell(t, d, 'travel', r.travel)}${driveRow(t, d)}</td><td class="stay">${stayCell(t, d)}</td>
         <td>${bookingChips(t, d, ['activity','other'])}${cell(t, d, 'doing', r.doing)}</td><td>${cell(t, d, 'food', r.food)}</td><td>${cell(t, d, 'cost', r.cost)}</td><td>${cell(t, d, 'notes', r.notes)}</td></tr>`; }).join('')}
-    </tbody><tfoot><tr><td>Total</td><td><br></td><td>${places.length} place${places.length === 1 ? '' : 's'}</td><td><br></td><td>${(n => n + (n === 1 ? ' stay' : ' stays'))(ofTrip(D.bookings, t.id).filter(b => b.kind === 'stay').length)}</td><td><br></td><td><br></td><td class="r num">${money(total)}</td><td style="font-weight:500;font-size:13px">Budget: ${money(budget(t).planned)}</td></tr></tfoot></table></div>
+    </tbody><tfoot><tr><td>Total</td><td><br></td><td>${(n => n + (n === 1 ? ' place' : ' places'))(stayPlaces(t).length)}</td><td><br></td><td>${(n => n + (n === 1 ? ' stay' : ' stays'))(ofTrip(D.bookings, t.id).filter(b => b.kind === 'stay').length)}</td><td><br></td><td><br></td><td class="r num">${money(total)}</td><td style="font-weight:500;font-size:13px">Budget: ${money(budget(t).planned)}</td></tr></tfoot></table></div>
     <p class="note">Click any box to type. Tap “→ travel day” to say you’re going from one place to another; the next day starts where you ended up. Bookings show on their days: stays on every night, flights and the car under Travel, activities under What we’re doing.</p>${setAside}`;
 }
 
@@ -600,6 +658,7 @@ document.addEventListener('click', e => {
   if(d.credit != null){ return creditSheet(trip, D.credits.find(x => x.id === d.credit) || {}); }
   if(d.tolist){ const it = D.items.find(x => x.id === d.tolist); if(it) toOurList(trip, it); return; }
   if(d.travel){ travelOpen.add(d.travel); render(); const to = document.getElementById(`c-${d.travel}-whereTo`); if(to) to.focus(); return; }
+  if(d.estimate){ return estimateDrive(trip, d.estimate); }
   if(d.copypack) return copyPackSheet(trip);
   if(d.openfile){ const f = D.files.find(x => x.id === d.openfile); if(f) fileSheet(trip, f); return; }
   if(d.attachto != null){ return pickFiles(trip, d.attachto); }
@@ -625,7 +684,7 @@ document.addEventListener('change', e => {
     D.days[id] = {...cur, id, trip:trip.id, date:d, [f]:val};
     put('trip_days', D.days[id]);
     if(f === 'where' && val && !(trip.places || []).includes(val)) patch('trip_trips', trip.id, {places:[...(trip.places || []), val]});
-    if(val) logIt(trip.id, `${{where:'set where you’ll be', travel:'added travel', doing:'added plans', food:'added food', cost:'added a cost', notes:'added a note'}[f]} on ${nice(d)}${f === 'cost' ? '' : ': ' + val.slice(0, 40)}`);
+    if(val) logIt(trip.id, `${{where:'set where you’ll be', travel:'added travel', doing:'added plans', food:'added food', cost:'added a cost', notes:'added a note', km:'set the distance', drive:'set the drive time'}[f]} on ${nice(d)}${f === 'cost' ? '' : ': ' + val.slice(0, 40)}${f === 'km' ? ' km' : ''}`);
     return; }
   if(el.dataset.cost){ const c = D.costs.find(x => x.id === el.dataset.cost); if(!c) return; const f = el.dataset.f, val = f === 'amount' ? (el.value.trim() ? String(num(el.value)) : '') : el.value;
     patch('trip_costs', c.id, {[f]:val}); if(f === 'amount' && val) logIt(trip.id, `priced ${c.name}: ${money(aud(val, c.cur, trip))}`); return; }
