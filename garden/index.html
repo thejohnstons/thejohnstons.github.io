@@ -404,7 +404,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).then(()=>applyUpdateK()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -962,6 +962,54 @@ async function applyUpdateJ(){
   b.set(doc(db, ...base(), 'garden_meta', UPDATE_J.id), {at:Date.now()});
   await b.commit();
 }
+/* ---------------- December 2026 update, part 7: front garden is long-lived perennials only ----------------
+   Thea's rule (13 Dec): the front garden only gets true long-lived perennials (about 3+ years).
+   No billy buttons in the front garden after all. The hydrangea, astilbe, trough swaps and the fairy-garden
+   herbs all wait until autumn (April 2027). Runs once; skips jobs already in the plan and never touches done jobs. */
+const UPDATE_K = {
+  id:'update-2026-12g',
+  plan: [
+    ['2027-04','Plant','Plant the blue mophead hydrangea in big pot P1: azalea/camellia potting mix, water in well (the pot stays empty until then)'],
+    ['2027-04','Plant','Plant the astilbe in pot P5 (Bunnings 140 mm assorted astilbe, about $14.95); keep the mix evenly moist'],
+    ['2027-04','Plant','Fairy garden (front, mostly afternoon sun): pull out the English daisies and plant long-lived herbs instead, such as thyme, sage and rosemary']
+  ],
+  troughOld:'Troughs: swap the billy buttons for Scabiosa Pink Mist and the statice for a compact alstroemeria',
+  troughNew:['2027-04','Plant','Troughs: pick and hang-dry the best billy button and statice flowers, then pull both out and replant (T1 Scabiosa Pink Mist, T2 a compact alstroemeria)'],
+  removeJobs:['Plant a fresh billy button in a sunny, well-drained front spot'],
+  buyOld:'Buy lavender, a fresh billy button, Scabiosa Pink Mist and a compact alstroemeria for autumn planting (skip any already planted)',
+  buyNew:'Buy lavender, Scabiosa Pink Mist and a compact alstroemeria for autumn planting (skip any already planted)',
+  billyNoteOld:'Not thriving in the trough: Scabiosa Pink Mist replaces them here in autumn 2027, and a fresh billy button goes in the front garden.',
+  billyNoteNew:'Not thriving in the trough: in autumn 2027, pick and dry the best flowers, then Scabiosa Pink Mist replaces them. No billy buttons in the front garden (long-lived perennials only there).'
+};
+function updateKItems(){
+  const plan = S.plan || [], lower = new Set(plan.map(x=>String(x.text).toLowerCase()));
+  const add = UPDATE_K.plan.map(([when,kind,text],i)=>({id:'pk'+String(i+1).padStart(2,'0'), when, kind, text})).filter(x=>!lower.has(x.text.toLowerCase()));
+  const change = [], remove = [];
+  plan.forEach(x=>{ if(x.done) return;
+    if(x.text===UPDATE_K.troughOld){ const [when,kind,text]=UPDATE_K.troughNew; change.push({...x, when, kind, text}); }
+    else if(x.text===UPDATE_K.buyOld) change.push({...x, text:UPDATE_K.buyNew});
+    else if(UPDATE_K.removeJobs.includes(x.text)) remove.push(x); });
+  if(!plan.some(x=>x.text===UPDATE_K.troughOld) && !lower.has(UPDATE_K.troughNew[2].toLowerCase())){ const [when,kind,text]=UPDATE_K.troughNew; add.push({id:'pk04', when, kind, text}); }
+  // The wish-list "fresh billy button for the front garden" comes off; the trough billy buttons get a new note
+  const wishGone = S.plants.filter(p=>p.name==='Billy buttons' && p.spot==='FB' && p.status==='Wish list');
+  const plants = S.plants.filter(p=>p.name==='Billy buttons' && p.spot==='T1' && p.notes===UPDATE_K.billyNoteOld).map(p=>({...p, notes:UPDATE_K.billyNoteNew}));
+  // English daisies (if they're in the app): note that they come out in April
+  S.plants.filter(p=>/english dais/i.test(p.name) && !/April 2027/.test(p.notes||'') && p.status!=='Finished for now').forEach(p=>plants.push({...p, notes:[p.notes,'Not keeping: pulling out in April 2027 for herbs'].filter(Boolean).join(' · ')}));
+  return {add, change, remove, wishGone, plants};
+}
+async function applyUpdateK(){
+  const u = updateKItems();
+  if(S.demo){ S.plan = S.plan.filter(x=>!u.remove.includes(x)); u.change.forEach(x=>{ const i=S.plan.findIndex(y=>y.id===x.id); if(i>=0) S.plan[i]=x; }); S.plan.push(...u.add);
+    S.plants = S.plants.filter(p=>!u.wishGone.includes(p)); u.plants.forEach(x=>{ const i=S.plants.findIndex(y=>y.id===x.id); if(i>=0) S.plants[i]=x; }); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_K.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  [...u.add, ...u.change].forEach(({id,...r})=>b.set(docRef('plan',id), r));
+  u.remove.forEach(x=>b.delete(docRef('plan',x.id)));
+  u.wishGone.forEach(p=>b.delete(docRef('plants',p.id)));
+  u.plants.forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_K.id), {at:Date.now()});
+  await b.commit();
+}
 async function applyUpdate(){
   if(S.demo){ const u=updateItems(); S.spots.push(...u.spots); S.plants.push(...u.plants);
     u.seeds.forEach(x=>{ const i=S.seeds.findIndex(y=>y.id===x.id); S.seeds[i]=x; }); u.spotNotes.forEach(x=>{ const i=S.spots.findIndex(y=>y.id===x.id); S.spots[i]=x; }); S.diary.push(...u.diary); return; }
@@ -981,7 +1029,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[]; S.plan=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); applyUpdateK(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */
