@@ -130,6 +130,23 @@ textarea.c{min-height:36px;field-sizing:content}
 [data-style="green"] .btn,[data-style="green"] .chip,[data-style="green"] .f,[data-style="green"] .panel,[data-style="green"] .tabs button,[data-style="green"] .dbtn,[data-style="green"] .trip,[data-style="green"] .dcard,[data-style="green"] .tw,[data-style="green"] .cal,[data-style="green"] .mg button{border-radius:0}
 [data-style="green"] .big,[data-style="green"] .logo,[data-style="green"] .trip h2,[data-style="green"] .money,[data-style="green"] .panel h2{font-weight:500}
 [data-style="green"] .stk{display:none}
+/* Packing lists */
+.hbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;max-width:760px} .hbtns .btn{flex:1 1 240px;justify-content:center}
+.back{font-weight:700;color:var(--ink);text-decoration:none;font-size:14px}
+.occ{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.oc{border:var(--bw) solid var(--edge);background:#fff;border-radius:18px;padding:14px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:100px;color:var(--ink)}
+.oc > span:first-child{font-size:28px} .oc b{font-size:15.5px} .oc.dash{border-style:dashed;background:transparent}
+.oc:hover{background:var(--butter)}
+.pks{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.pk{display:flex;gap:12px;align-items:center;border:var(--bw) solid var(--edge);background:#fff;border-radius:18px;padding:12px 14px;color:var(--ink);text-decoration:none}
+.pk b{display:block} .pke{font-size:28px;line-height:1} .pke.big2{font-size:44px}
+.pkhead{display:flex;gap:14px;align-items:center;margin-top:12px}
+.pkgrid{display:grid;gap:12px} @media (min-width:900px){.pkgrid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start}}
+.pkc{padding:10px 14px;margin:0} .pkc .row{padding:7px 0}
+.who{font-size:12px;font-weight:700;background:var(--bg);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.q{font-size:13px;font-weight:700;color:var(--hot)}
+.row.done label b{text-decoration:line-through;opacity:.55}
+.tick{display:flex;gap:8px;align-items:center;font-weight:600}
 </style></head>
 <body>
 <div id="gate" class="gate" hidden><div><p class="logo" style="font-size:48px">Getaways</p><p class="note">Sign in with your family Google account.</p><button class="btn" id="signin" type="button">Sign in with Google</button><p class="note" id="gatemsg" role="status"></p></div></div>

@@ -404,7 +404,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).then(()=>applyUpdateK()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).then(()=>applyUpdateK()).then(()=>applyUpdateL()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -1010,6 +1010,53 @@ async function applyUpdateK(){
   b.set(doc(db, ...base(), 'garden_meta', UPDATE_K.id), {at:Date.now()});
   await b.commit();
 }
+/* ---------------- December 2026 update, part 8: summer plant care (from Thea's reminder) ----------------
+   Star jasmine: liquid feed, deep water in heat, check for scale and sooty mould.
+   Box hedges: trim every 6–8 weeks, feed after each trim, water at the base.
+   Creeping fig: prune well back (15–30 cm) from the boundary, watch for bugs.
+   Runs once; skips jobs already there; only changes a care note if it's still the app's own wording. */
+const UPDATE_L = {
+  id:'update-2026-12h',
+  yearly: [
+    [12,'Feed','Star jasmine: liquid feed every 2–4 weeks through summer (December–February)'],
+    [12,'Care','Star jasmine: check under the leaves and along the stems for scale insects and black sooty mould'],
+    [12,'Prune','Creeping fig: prune well back, 15–30 cm from the boundary, and check for bugs (gloves on)'],
+    [1,'Prune','Box hedges: trim again (every 6–8 weeks through the growing season; not on a heatwave day), then feed'],
+    [11,'Feed','Box hedges: feed after the first trim, and water it in at the base']
+  ],
+  tasks: [
+    {id:'t-l01', job:'Star jasmine: water deeply at the base', where:'', often:'Weekly in summer; more in heatwaves', order:11},
+    {id:'t-l02', job:'Star jasmine: check for scale insects and sooty mould', where:'', often:'Monthly, December–March', order:12},
+    {id:'t-l03', job:'Box hedges: trim, feed after the trim, and water at the base (not over the leaves)', where:'Front garden', often:'Every 6–8 weeks, October–April', order:13},
+    {id:'t-l04', job:'Creeping fig: keep it 15–30 cm back from the boundary and check for bugs', where:'Boundary', often:'Each trim, spring to autumn', order:14}
+  ],
+  care: [
+    ['Star jasmine','summer','Trim lightly after flowering to keep it tidy','Trim after flowering; liquid feed every 2–4 weeks; water deeply in heat; check for scale and sooty mould'],
+    ['Box hedges','summer','Second trim in late February–March; avoid trimming in heatwaves','Trim every 6–8 weeks (not in a heatwave); feed after each trim; water at the base, not over the leaves'],
+    ['Box hedges','summer','Second trim late in summer; water in dry spells','Trim every 6–8 weeks (not in a heatwave); feed after each trim; water at the base, not over the leaves'],
+    ['Creeping fig','summer','Trim again to keep the small, flat leaves','Prune well back, 15–30 cm from the boundary; trim to keep the small, flat leaves; watch for bugs']
+  ]
+};
+function updateLItems(){
+  const haveY = new Set((S.yearly||[]).map(y=>+y.month+'|'+String(y.text).toLowerCase()));
+  const yearly = UPDATE_L.yearly.map(([month,kind,text],i)=>({id:'yl'+String(i+1).padStart(2,'0'), month, kind, text})).filter(y=>!haveY.has(y.month+'|'+y.text.toLowerCase()));
+  const tasks = UPDATE_L.tasks.filter(t=>!S.tasks.some(x=>String(x.job).toLowerCase()===t.job.toLowerCase()));
+  const plants = [];
+  S.plants.forEach(p=>{ const c = UPDATE_L.care.find(([n,season,old])=>p.name===n && p.care && p.care[season]===old);
+    if(c) plants.push({...p, care:{...p.care, [c[1]]:c[3]}}); });
+  return {yearly, tasks, plants};
+}
+async function applyUpdateL(){
+  const u = updateLItems();
+  if(S.demo){ S.yearly.push(...u.yearly); S.tasks.push(...u.tasks); u.plants.forEach(x=>{ const i=S.plants.findIndex(y=>y.id===x.id); if(i>=0) S.plants[i]=x; }); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_L.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  u.yearly.forEach(({id,...r})=>b.set(docRef('yearly',id), r));
+  u.tasks.forEach(({id,...r})=>b.set(docRef('tasks',id), r));
+  u.plants.forEach(({id,...r})=>b.set(docRef('plants',id), r));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_L.id), {at:Date.now()});
+  await b.commit();
+}
 async function applyUpdate(){
   if(S.demo){ const u=updateItems(); S.spots.push(...u.spots); S.plants.push(...u.plants);
     u.seeds.forEach(x=>{ const i=S.seeds.findIndex(y=>y.id===x.id); S.seeds[i]=x; }); u.spotNotes.forEach(x=>{ const i=S.spots.findIndex(y=>y.id===x.id); S.spots[i]=x; }); S.diary.push(...u.diary); return; }
@@ -1029,7 +1076,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[]; S.plan=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); applyUpdateK(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); applyUpdateK(); applyUpdateL(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */

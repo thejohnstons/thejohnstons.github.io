@@ -8,6 +8,7 @@
    ===================================================================== */
 import * as F from '/family.js';
 import { PAST_WRITES } from './past.js';
+import { OCCASIONS, WHERE, WEATHER, MODES as PMODES, WHO, CATS as PCATS, KIDS as PKIDS, buildList, nightsLabel as packNights } from './pack.js';
 
 const $ = s => document.querySelector(s);
 const esc = F.esc;
@@ -40,8 +41,8 @@ const LISTS = [['todo','To book & do','✅'],['pack','Packing','🧳'],['buy','T
 
 /* ---------- State ---------- */
 let user = null, me = 'Someone';
-let D = {trips:[], days:{}, bookings:[], costs:[], items:[], credits:[], log:[], files:[], goals:[], goallog:[]};
-let route = {trip:null, tab:'days', list:'todo'};
+let D = {trips:[], days:{}, bookings:[], costs:[], items:[], credits:[], log:[], files:[], goals:[], goallog:[], packs:[]};
+let route = {trip:null, tab:'days', list:'todo', pack:null, pwho:''};
 let pendingRender = false, narrow = window.innerWidth < 821;
 
 const tripById = id => D.trips.find(t => t.id === id);
@@ -80,7 +81,7 @@ function deadlines(t){
 }
 
 /* ---------- Routing: #trip/<id>/<tab> ---------- */
-function readHash(){ const p = location.hash.replace(/^#\/?/, '').split('/'); route.trip = p[0] === 'trip' ? p[1] : null; route.tab = p[2] || 'days'; }
+function readHash(){ const p = location.hash.replace(/^#\/?/, '').split('/'); route.trip = p[0] === 'trip' ? p[1] : null; route.tab = p[2] || 'days'; route.pack = p[0] === 'pack' ? (p[1] || '') : null; }
 function go(trip, tab){ location.hash = trip ? `trip/${trip}/${tab || 'days'}` : ''; }
 window.addEventListener('hashchange', () => { readHash(); render(); window.scrollTo(0, 0); });
 
@@ -92,9 +93,9 @@ function render(){
   pendingRender = false;
   $('#who').innerHTML = `<span>${F.DEMO ? 'Demo · nothing is saved' : 'Saves as you type'}</span><span><span class="av" title="Thea">T</span><span class="av" title="Nathan">N</span></span>`;
   const t = route.trip && tripById(route.trip);
-  $('#app').innerHTML = t ? tripView(t) : (route.trip && !loaded ? '<p class="empty">Loading…</p>' : home());
+  $('#app').innerHTML = t ? tripView(t) : route.pack != null ? (route.pack ? packView(D.packs.find(x => x.id === route.pack)) : packHome()) : (route.trip && !loaded ? '<p class="empty">Loading…</p>' : home());
   $('#foot').innerHTML = `${F.DEMO ? 'Demo' : esc(user.email)} · ${F.stylePicker()} · <button class="link" type="button" id="out">Sign out</button>`;
-  document.title = t ? `${t.name} · Getaways` : 'Getaways';
+  document.title = t ? `${t.name} · Getaways` : route.pack != null ? 'Packing lists · Getaways' : 'Getaways';
   if(keep){ const el = document.getElementById(keep.id); if(el){ if(el.tagName !== 'SELECT') el.value = keep.v; el.focus({preventScroll:true}); try{ if(keep.s != null) el.setSelectionRange(keep.s, keep.e); }catch(e){} } }
 }
 window.addEventListener('resize', () => { const n = window.innerWidth < 821; if(n !== narrow){ narrow = n; render(); } });
@@ -120,7 +121,7 @@ function home(){
   return `<p class="mono">Thea &amp; Nathan · planning together</p><h1 class="big" style="color:var(--hot);margin-bottom:4px">Our getaways</h1>
     <p class="note" style="margin-top:0">Every trip, day by day, with the budget, bookings and lists in one place.</p>
     ${up.length ? `<div class="trips">${up.map(card).join('')}</div>` : '<div class="card butter"><b>No upcoming getaways yet.</b><p class="note" style="margin:4px 0 0">Tap below to plan your first one: pick the dates and Getaways makes a row for every day.</p></div>'}
-    <button class="btn dash wide" type="button" id="newTrip" style="max-width:520px">+ Plan a new getaway</button>
+    <div class="hbtns"><button class="btn dash" type="button" id="newTrip">+ Plan a new getaway</button><a class="btn soft" href="#pack">🧳 Packing lists<span class="s" style="font-weight:500">· beach days to big trips</span></a></div>
     ${past.length ? `<h2 class="mono" style="margin:28px 0 10px">Past trips</h2><div class="trips">${past.map((t, i) => card(t, i + up.length)).join('')}</div>` : ''}`;
 }
 
@@ -367,7 +368,7 @@ function listsTab(t){
     body = `<div class="ppl">${PEOPLE.map(p => { const mine = items.filter(i => (i.who || 'Everyone') === p), done = mine.filter(i => i.done).length;
       return `<div class="card ${PCOL[p]}" style="padding:10px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${p}</b><span class="s">${mine.length ? `${done} of ${mine.length} packed` : ''}</span></div>
         <div style="background:#fff;border-radius:12px;padding:0 10px;margin-top:6px">${mine.map(row).join('') || '<p class="note" style="margin:0;padding:8px 0">Nothing yet.</p>'}</div>${addForm(` data-who="${p}"`, 'Add an item')}</div>`; }).join('')}</div>
-      ${D.trips.length > 1 ? `<button class="btn soft sm" type="button" data-copypack="1">Copy a packing list from another trip</button>` : ''}`;
+      <div class="chips" style="margin-top:12px"><button class="btn sm" type="button" data-packfill="1">✨ Fill from a packing template</button>${D.trips.length > 1 ? `<button class="btn soft sm" type="button" data-copypack="1">Copy a packing list from another trip</button>` : ''}${D.packs.length ? `<button class="btn soft sm" type="button" data-packcopy="1">Add a saved packing list</button>` : ''}</div>`;
   } else {
     body = `<div class="card" style="padding:4px 14px">${items.map(row).join('') || `<p class="empty">${{todo:'Things to book and get done, with a due date if there is one.', buy:'Things to buy before you go. Send them to Our List when you’re ready.', remember:'Anything you don’t want to forget: passports, pet sitter, mail…'}[L]}</p>`}
       ${addForm('', {todo:'e.g. Book travel insurance', buy:'e.g. Warm layers for the kids', remember:'e.g. Ask about the dog sitter'}[L])}</div>`;
@@ -722,6 +723,101 @@ function copyPackSheet(t){
   });
 }
 
+
+/* ---------- Packing lists (any occasion, with or without a trip) ----------
+   Saved in trip_packlists as one document per list: the answers (opts) and the items,
+   so both of us can tick things off as we pack. A list can be kept as a template
+   (tpl:true) to start from next time, or copied into a trip's Packing tab. */
+const whoE = w => (WHO.find(x => x[0] === w) || [, w === 'Kids' ? '🧒' : w === 'Adults' ? '🧑' : '🧺'])[1];
+const packDone = l => (l.items || []).filter(i => i.done).length;
+function packHome(){
+  const lists = D.packs.filter(l => !l.tpl).sort((a, b) => (b.at || 0) - (a.at || 0)), tpls = D.packs.filter(l => l.tpl);
+  const card = l => { const n = (l.items || []).length, d = packDone(l);
+    return `<a class="pk" href="#pack/${esc(l.id)}"><span class="pke">${esc(l.e || '🧳')}</span><span class="grow"><b>${esc(l.name)}</b><span class="s">${esc(packNights(l.opts && l.opts.nights || 0))}${n ? ` · ${d} of ${n} packed` : ''}</span><span class="bar" style="margin-top:6px"><i style="width:${n ? d / n * 100 : 0}%"></i></span></span></a>`; };
+  return `<a class="back" href="#">← All getaways</a><p class="mono" style="margin-top:12px">Pack once, tick together</p><h1 class="big" style="color:var(--hot);margin-bottom:4px">Packing lists</h1>
+    <p class="note" style="margin-top:0">Pick an occasion, tweak who’s coming and how long, and get a list that fits. Tick things off as you pack, and keep your favourites as templates.</p>
+    <h2 class="mono" style="margin:22px 0 10px">Start a new list</h2>
+    <div class="occ">${OCCASIONS.map(o => `<button class="oc" type="button" data-occ="${o.id}"><span aria-hidden="true">${o.e}</span><b>${esc(o.name)}</b><span class="s">${esc(packNights(o.nights))}${o.mode === 'fly' ? ' · flying' : ''}</span></button>`).join('')}
+      <button class="oc dash" type="button" data-occ="custom"><span aria-hidden="true">✏️</span><b>Something else</b><span class="s">Choose it all</span></button></div>
+    ${tpls.length ? `<h2 class="mono" style="margin:26px 0 10px">⭐ My templates</h2><div class="pks">${tpls.map(l => `<div class="pk"><span class="pke">${esc(l.e || '⭐')}</span><span class="grow"><b>${esc(l.name)}</b><span class="s">${(l.items || []).length} things · ${esc(packNights(l.opts && l.opts.nights || 0))}</span></span>
+        <button class="btn sm" type="button" data-fromtpl="${esc(l.id)}">Use</button><a class="btn soft sm" href="#pack/${esc(l.id)}" aria-label="Edit ${esc(l.name)}">✏️ Edit</a></div>`).join('')}</div>
+      <p class="note"><b>Use</b> starts a fresh list with everything unticked. <b>Edit</b> changes the template itself: add or remove things, rename it, or duplicate it.</p>` : ''}
+    <h2 class="mono" style="margin:26px 0 10px">Our lists</h2>
+    ${lists.length ? `<div class="pks">${lists.map(card).join('')}</div>` : '<p class="note">Your packing lists will show here.</p>'}
+`;
+}
+function packSheet(pre, trip){
+  const o = {nights:0, mode:'drive', intl:false, where:[], weather:'mild', who:['Thea','Nathan','Thomas','Isabel'], name:'', e:'🧳', ...pre};
+  const chip = (attr, v, on, label) => `<button class="chip" type="button" ${attr}="${v}" aria-pressed="${on}">${label}</button>`;
+  const draw = () => openSheet(trip ? `Packing for ${trip.name}` : `${o.e} New packing list`, `
+    ${trip ? '' : `<label class="l" for="pkName">Name</label><input class="f" id="pkName" value="${esc(o.name)}" placeholder="e.g. Victor Harbor beach day">`}
+    <label class="l" for="pkN">How many nights?</label><div class="chips" style="align-items:center"><button class="chip" type="button" data-pn="-1" aria-label="One less night">−</button><input class="f" id="pkN" inputmode="numeric" value="${o.nights}" style="width:70px;text-align:center"><button class="chip" type="button" data-pn="1" aria-label="One more night">+</button><span class="note">${o.nights == 0 ? 'Day trip' : ''}</span></div>
+    <p class="l">Getting there</p><div class="chips">${PMODES.map(([v, e, l]) => chip('data-pmode', v, o.mode === v, e + ' ' + l)).join('')}</div>
+    ${o.mode === 'fly' ? `<label class="tick" style="margin-top:8px"><input type="checkbox" id="pkIntl" ${o.intl ? 'checked' : ''}> Overseas (passports, adapters…)</label>` : ''}
+    <p class="l">Where</p><div class="chips">${WHERE.map(([v, e, l]) => chip('data-pwhere', v, o.where.includes(v), e + ' ' + l)).join('')}</div>
+    <p class="l">Weather</p><div class="chips">${WEATHER.map(([v, e, l]) => chip('data-pwx', v, o.weather === v, e + ' ' + l)).join('')}</div>
+    <p class="l">Who’s coming</p><div class="chips">${WHO.map(([v, e]) => chip('data-pwho', v, o.who.includes(v), e + ' ' + v)).join('')}</div>
+    <button class="btn wide" type="button" id="pkGo">${trip ? '✨ Add to this trip’s packing' : '✨ Make my list'}</button>`, b => {
+      const read = () => { const n = b.querySelector('#pkName'); if(n) o.name = n.value; o.nights = Math.max(0, Math.min(60, parseInt(b.querySelector('#pkN').value) || 0)); const i = b.querySelector('#pkIntl'); if(i) o.intl = i.checked; };
+      b.querySelectorAll('[data-pn]').forEach(x => x.onclick = () => { read(); o.nights = Math.max(0, o.nights + +x.dataset.pn); draw(); });
+      b.querySelectorAll('[data-pmode]').forEach(x => x.onclick = () => { read(); o.mode = x.dataset.pmode; draw(); });
+      b.querySelectorAll('[data-pwhere]').forEach(x => x.onclick = () => { read(); const v = x.dataset.pwhere; o.where = o.where.includes(v) ? o.where.filter(w => w !== v) : [...o.where, v]; draw(); });
+      b.querySelectorAll('[data-pwx]').forEach(x => x.onclick = () => { read(); o.weather = x.dataset.pwx; draw(); });
+      b.querySelectorAll('[data-pwho]').forEach(x => x.onclick = () => { read(); const v = x.dataset.pwho; o.who = o.who.includes(v) ? o.who.filter(w => w !== v) : [...o.who, v]; draw(); });
+      b.querySelector('#pkGo').onclick = () => { read();
+        if(!o.who.filter(w => w !== 'Dog').length) return toast('Pick who’s coming');
+        const items = buildList(o);
+        if(trip){ const n = packIntoTrip(trip, items); closeSheet(); toast(`${n} things added to the packing lists ✓`); return; }
+        const id = F.uid('pk'), name = o.name.trim() || `${o.e} ${o.label || 'Packing list'} · ${nice(TODAY())}`;
+        const {label, ...opts} = o;
+        put('trip_packlists', {id, name, e:o.e, opts, items, at:Date.now(), by:me}); D.packs = [...D.packs, {id, name, e:o.e, opts, items}];
+        closeSheet(); location.hash = 'pack/' + id; };
+    });
+  draw();
+}
+// Trip packing lists are per person: kids' lines go to each child, shared things to Everyone
+function packIntoTrip(trip, items){
+  const have = new Set(ofTrip(D.items, trip.id).filter(i => i.list === 'pack').map(i => (i.who || 'Everyone') + '|' + i.text.toLowerCase()));
+  let n = 0;
+  items.forEach(it => {
+    const text = (it.who === 'Dog' ? '🐕 ' : '') + it.t + (it.q ? ' ' + it.q : '');
+    const whos = it.who === 'Kids' ? PKIDS : ['Thea','Nathan','Thomas','Isabel'].includes(it.who) ? [it.who] : ['Everyone'];
+    whos.forEach(w => { if(have.has(w + '|' + text.toLowerCase())) return; have.add(w + '|' + text.toLowerCase());
+      put('trip_items', {id:F.uid('i'), trip:trip.id, list:'pack', who:w, text, done:false, at:Date.now() + n, by:me}); n++; });
+  });
+  logIt(trip.id, `added ${n} packing items from a template`);
+  return n;
+}
+function packView(l){
+  if(!l) return loaded ? '<p class="empty">That packing list has gone. <a href="#pack">Back to packing lists</a></p>' : '<p class="empty">Loading…</p>';
+  const items = l.items || [], o = l.opts || {}, F2 = route.pwho, whos = [...new Set(items.map(i => i.who))];
+  const shown = F2 ? items.filter(i => i.who === F2) : items, d = packDone(l);
+  const row = i => `<div class="row ${i.done ? 'done' : ''}"><input type="checkbox" class="chk" id="pi-${esc(i.id)}" data-ptick="${esc(i.id)}" ${i.done ? 'checked' : ''}>
+      <label class="grow" for="pi-${esc(i.id)}"><b style="font-weight:500">${esc(i.t)}</b>${i.q ? ` <span class="q">${esc(i.q)}</span>` : ''}</label>
+      <span class="who" title="${esc(i.who)}">${whoE(i.who)} ${esc(i.who)}</span>
+      <button class="x" type="button" data-pdel="${esc(i.id)}" aria-label="Remove ${esc(i.t)}" style="width:34px;height:34px;font-size:16px">×</button></div>`;
+  const groups = PCATS.map(([c, e, n]) => { const r = shown.filter(i => i.cat === c); if(!r.length) return '';
+    return `<div class="card pkc"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${e} ${esc(n)}</b><span class="s">${r.filter(i => i.done).length} / ${r.length}</span></div>${r.map(row).join('')}</div>`; }).join('');
+  const tags = [packNights(o.nights || 0), (PMODES.find(m => m[0] === o.mode) || [])[2], o.intl ? 'Overseas' : '', ...(o.where || []).map(w => (WHERE.find(x => x[0] === w) || [])[2]), (WEATHER.find(x => x[0] === o.weather) || [])[2]].filter(Boolean);
+  return `<a class="back" href="#pack">← Packing lists</a>
+    <div class="pkhead"><span class="pke big2">${esc(l.e || '🧳')}</span><div class="grow"><h1 class="big" style="margin:0">${esc(l.name)}</h1>
+      <div class="chips" style="margin-top:6px">${l.tpl ? '<span class="chip">⭐ Template</span>' : ''}${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}${(o.who || []).map(w => `<span class="chip">${whoE(w)} ${esc(w)}</span>`).join('')}</div></div></div>
+    ${l.tpl ? `<div class="card lilac" style="margin-top:14px"><b>⭐ You’re editing a template</b><p class="note" style="margin:4px 0 0">Anything you add or remove here is kept for next time. Ticks don’t matter on a template: tap <b>Use this template</b> to start a fresh list to pack from.</p><button class="btn sm" type="button" data-fromtpl="${esc(l.id)}" style="margin-top:8px">▶ Use this template</button></div>` : ''}
+    <div class="card butter" style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-weight:700"><span>${d} of ${items.length} packed</span><span>${items.length ? Math.round(d / items.length * 100) : 0}%</span></div><div class="bar" style="margin-top:6px"><i style="width:${items.length ? d / items.length * 100 : 0}%"></i></div>
+      ${d === items.length && items.length ? '<p style="margin:8px 0 0;font-weight:700">All packed! Have the best time 🎉</p>' : ''}</div>
+    <div class="chips" style="margin:14px 0" role="group" aria-label="Show packing for"><button class="chip" type="button" data-pfilter="" aria-pressed="${!F2}">Everything</button>${whos.map(w => `<button class="chip" type="button" data-pfilter="${esc(w)}" aria-pressed="${F2 === w}">${whoE(w)} ${esc(w)}</button>`).join('')}</div>
+    <div class="pkgrid">${groups || '<p class="note">Nothing here yet.</p>'}</div>
+    <form class="addrow card" id="pkAdd" style="margin-top:14px"><label class="sr" for="pkText">Add something</label><input class="f" id="pkText" name="text" placeholder="Add something…" autocomplete="off">
+      <label class="sr" for="pkWho">For</label><select class="f" id="pkWho" style="flex:0 0 130px">${[...new Set([...(o.who || []), 'Everyone'])].map(w => `<option ${w === (F2 || 'Everyone') ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
+      <label class="sr" for="pkCat">Section</label><select class="f" id="pkCat" style="flex:0 0 150px">${PCATS.map(([c, e, n]) => `<option value="${c}">${e} ${esc(n)}</option>`).join('')}</select><button class="btn sm" type="submit">Add</button></form>
+    <div class="chips" style="margin-top:16px"><button class="btn soft sm" type="button" data-preset="1">↺ Untick everything</button>
+      ${D.trips.some(t => !t.to || t.to >= TODAY()) ? '<button class="btn soft sm" type="button" data-ptotrip="1">✈️ Add to a trip</button>' : ''}
+      <button class="btn soft sm" type="button" data-ptpl="1">${l.tpl ? '☆ Stop using as a template' : '⭐ Keep as a template'}</button>
+      <button class="btn soft sm" type="button" data-pdup="1">⧉ ${l.tpl ? 'Duplicate template' : 'Copy this list'}</button><button class="btn soft sm" type="button" data-pren="1">✏️ Rename</button>
+      <button class="btn soft sm" type="button" data-pkill="1">🗑 Delete list</button></div>`;
+}
+const savePack = (l, items) => { l.items = items; patch('trip_packlists', l.id, {items}); render(); };
+
 /* ---------- Toast ---------- */
 let toastT = null;
 let undoFn = null;
@@ -740,7 +836,31 @@ document.addEventListener('click', e => {
   if(d.dates){ const tt = tripById(d.dates); if(tt) datesSheet(tt); return; }
   if(d.tset){ const tt = tripById(d.tset); if(tt) tripSettings(tt); return; }
   if(d.list){ route.list = d.list; return render(); }
+  if(d.occ){ const oc = OCCASIONS.find(o => o.id === d.occ); return packSheet(oc ? {nights:oc.nights, mode:oc.mode, where:[...oc.where], weather:oc.weather, e:oc.e, label:oc.name} : {e:'🧳'}); }
+  if(d.fromtpl){ const tp = D.packs.find(x => x.id === d.fromtpl); if(!tp) return; const id = F.uid('pk'), name = tp.name.replace(/ · .*$/, '') + ' · ' + nice(TODAY());
+    const items = (tp.items || []).map(i => ({...i, done:false})); put('trip_packlists', {id, name, e:tp.e, opts:tp.opts || {}, items, at:Date.now(), by:me, from:tp.id}); D.packs = [...D.packs, {id, name, e:tp.e, opts:tp.opts, items}]; location.hash = 'pack/' + id; return; }
+  const pk = route.pack && D.packs.find(x => x.id === route.pack);
+  if(pk){
+    if(d.pfilter != null){ route.pwho = d.pfilter; return render(); }
+    if(d.pdel){ const gone = pk.items.find(i => i.id === d.pdel), before = pk.items; savePack(pk, pk.items.filter(i => i.id !== d.pdel)); return toast(`Removed ${gone ? gone.t : ''}`, () => savePack(pk, before)); }
+    if(d.preset){ const before = pk.items; savePack(pk, pk.items.map(i => ({...i, done:false}))); return toast('Everything unticked: ready to pack again', () => savePack(pk, before)); }
+    if(d.ptpl){ pk.tpl = !pk.tpl; patch('trip_packlists', pk.id, {tpl:pk.tpl}); render(); return toast(pk.tpl ? '⭐ Saved as a template' : 'No longer a template'); }
+    if(d.pdup){ const id = F.uid('pk'), name = pk.name + ' (copy)', items = pk.items.map(i => ({...i, id:F.uid('p'), done:false})), tpl = !!pk.tpl;
+      put('trip_packlists', {id, name, e:pk.e, opts:pk.opts || {}, items, at:Date.now(), by:me, ...(tpl ? {tpl:true} : {})}); D.packs = [...D.packs, {id, name, e:pk.e, opts:pk.opts, items, tpl}];
+      location.hash = 'pack/' + id; toast(tpl ? 'Template duplicated: rename it and make it your own ✏️' : 'List copied'); return; }
+    if(d.pren){ return openSheet('Rename', `<label class="l" for="rnName">Name</label><input class="f" id="rnName" value="${esc(pk.name)}"><label class="l">Icon</label><div class="chips">${['🧳','🏖️','🌳','🏊','🌙','🏡','🌏','⛺','❄️','✈️','🚗','⛪','🎄','🎂','🏕️','🐕'].map(e => `<button class="chip" type="button" data-rne="${e}" aria-pressed="${pk.e === e}">${e}</button>`).join('')}</div><button class="btn wide" type="button" id="rnGo">Save</button>`, b => {
+      let e2 = pk.e || '🧳'; b.querySelectorAll('[data-rne]').forEach(x => x.onclick = () => { e2 = x.dataset.rne; b.querySelectorAll('[data-rne]').forEach(y => y.setAttribute('aria-pressed', y === x)); });
+      b.querySelector('#rnGo').onclick = () => { const name = b.querySelector('#rnName').value.trim() || pk.name; pk.name = name; pk.e = e2; patch('trip_packlists', pk.id, {name, e:e2}); closeSheet(); render(); }; }); }
+    if(d.pkill) return confirmSheet('Delete this packing list?', `“${pk.name}” will be gone for both of you.`, 'Delete', () => { del('trip_packlists', pk.id); D.packs = D.packs.filter(x => x.id !== pk.id); location.hash = 'pack'; });
+    if(d.ptotrip){ const ups = D.trips.filter(t => !t.to || t.to >= TODAY());
+      return openSheet('Add to a trip', `<p class="note" style="margin-top:0">Copies these into the trip’s Packing tab, sorted by person. Things already there are skipped.</p><div class="chips">${ups.map(t => `<button class="chip" type="button" data-pto="${esc(t.id)}">${esc(t.name)}</button>`).join('')}</div>`, b => {
+        b.querySelectorAll('[data-pto]').forEach(x => x.onclick = () => { const t = tripById(x.dataset.pto); const n = packIntoTrip(t, pk.items); closeSheet(); toast(`${n} things added to ${t.name} ✓`); }); }); }
+  }
   if(!trip) return;
+  if(d.packfill){ const n = trip.from && trip.to ? Math.max(0, daysBetween(trip.from, trip.to)) : 2, fly = ofTrip(D.bookings, trip.id).some(b => b.kind === 'flight');
+    return packSheet({nights:n, mode:fly ? 'fly' : 'drive', intl:fly && /zealand|nz|bali|fiji|overseas/i.test(trip.name + ' ' + (trip.places || []).join(' '))}, trip); }
+  if(d.packcopy){ return openSheet('Add a saved packing list', `<p class="note" style="margin-top:0">Copies it into this trip, sorted by person.</p><div class="chips">${D.packs.map(l => `<button class="chip" type="button" data-pcp="${esc(l.id)}">${esc(l.e || '🧳')} ${esc(l.name)}</button>`).join('')}</div>`, b => {
+      b.querySelectorAll('[data-pcp]').forEach(x => x.onclick = () => { const l = D.packs.find(y => y.id === x.dataset.pcp); const n = packIntoTrip(trip, l.items || []); closeSheet(); toast(`${n} things added ✓`); }); }); }
   if(d.newbook != null){ const [kind, date] = d.newbook.split('|'); return bookingSheet(trip, {kind, from:date || '', to:date ? addDays(date, 1) : ''}); }
   if(d.book){ const b = D.bookings.find(x => x.id === d.book); if(b) bookingSheet(trip, b); return; }
   if(d.credit != null){ return creditSheet(trip, D.credits.find(x => x.id === d.credit) || {}); }
@@ -760,7 +880,9 @@ document.addEventListener('click', e => {
     del(c, id); if(row && c !== 'trip_days') logIt(trip.id, `removed ${row.text || row.name || 'an item'}`); return; }
 });
 document.addEventListener('change', e => {
-  const el = e.target, trip = route.trip && tripById(route.trip); if(!trip || el.closest('#sheet')) return;
+  const el = e.target, trip = route.trip && tripById(route.trip);
+  if(el.dataset.ptick){ const pk = D.packs.find(x => x.id === route.pack); if(pk) savePack(pk, pk.items.map(i => i.id === el.dataset.ptick ? {...i, done:el.checked} : i)); return; }
+  if(!trip || el.closest('#sheet')) return;
   if(el.dataset.day && (el.dataset.f === 'where' || el.dataset.f === 'whereTo')){ const d = el.dataset.day, id = trip.id + '_' + d, cur = D.days[id] || {};
     const fromEl = document.getElementById(`c-${d}-where`), toEl = document.getElementById(`c-${d}-whereTo`), w = whereOf(cur);
     let from = fromEl ? fromEl.value.trim() : w.from; const to = toEl ? toEl.value.trim() : w.to;
@@ -787,7 +909,10 @@ document.addEventListener('change', e => {
     D.days[id] = {...cur, id, trip:trip.id, date:d, doing}; put('trip_days', D.days[id]); del('trip_items', it.id); logIt(trip.id, `added ${it.text} to ${nice(d)}`); toast(`Added to ${nice(d)} ✓`); el.blur(); return; }
 });
 document.addEventListener('submit', e => {
-  const f = e.target, trip = route.trip && tripById(route.trip); if(!trip) return; e.preventDefault();
+  const f = e.target, trip = route.trip && tripById(route.trip);
+  if(f.id === 'pkAdd'){ e.preventDefault(); const pk = D.packs.find(x => x.id === route.pack), text = f.elements.text.value.trim(); if(!pk || !text) return;
+    savePack(pk, [...pk.items, {id:F.uid('p'), t:text, who:f.querySelector('#pkWho').value, cat:f.querySelector('#pkCat').value, q:'', done:false}]); const inp = $('#pkText'); if(inp) inp.focus(); return; }
+  if(!trip) return; e.preventDefault();
   const text = (f.elements.text && f.elements.text.value || '').trim(); if(!text) return;
   if(f.dataset.addcost){ put('trip_costs', {id:F.uid('c'), trip:trip.id, name:text, cat:'other', amount:'', cur:'AUD', paid:false, at:Date.now()}); logIt(trip.id, `added ${text} to the budget`); }
   else if(f.dataset.add){ const list = f.dataset.add; put('trip_items', {id:F.uid('i'), trip:trip.id, list, text, done:false, at:Date.now(), by:me, ...(f.dataset.who ? {who:f.dataset.who} : {}), ...(f.elements.due && f.elements.due.value ? {due:f.elements.due.value} : {})});
@@ -810,7 +935,7 @@ function start(){
     const L = (c, k, map) => F.listen(c, rows => { D[k] = map ? map(rows) : rows; if(c === 'trip_trips') loaded = true; soon(); }, () => { if(c.startsWith('trip_')) toast('Couldn’t load your getaways. Check you’re signed in.'); });
     L('trip_trips', 'trips'); L('trip_days', 'days', rows => Object.fromEntries(rows.map(r => [r.id, r]))); L('trip_bookings', 'bookings'); L('trip_costs', 'costs');
     L('trip_items', 'items'); L('trip_credits', 'credits'); L('trip_log', 'log'); L('trip_files', 'files');
-    L('budget_goals', 'goals'); L('budget_goallog', 'goallog');
+    L('budget_goals', 'goals'); L('budget_goallog', 'goallog'); L('trip_packlists', 'packs');
     render();
   });
 }
