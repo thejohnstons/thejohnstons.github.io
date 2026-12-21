@@ -107,6 +107,8 @@
   .th-folio{background:#F1ECE4;color:#232733}
   .th-swap{background:#E2D8FF;color:#3A1F86}
   .th-checkin{background:#E6EAF4;color:#2F4A35}
+  .th-goals{background:#FCD5E0;color:#8E1B34}
+  .th-bible{background:#26322A;color:#F1ECE3}
   .th-still{background:#FDE8EF;color:#8E2F59}
   .th-budget{background:#FBE3DE;color:#6B2F35}
   .th-get{background:#DCEFF6;color:#5B1F1F}
@@ -212,6 +214,75 @@
   [data-style="green"] .small-actions span{color:#6B6F66!important}
   [data-style="green"] .verse-label{display:block}
 
+
+  /* ===== Classic green, refreshed (21 Dec 2026): Nathan's style, richer and moodier =====
+     Forest, moss, sage, sand and espresso colour blocks, a little film grain, wide capitals
+     for labels and the tall serif for big words. Inspired by Nathan's two boards (no brand names). */
+  [data-style="green"]{--gF:#26322A;--gM:#26322A;--gS:#C9C1B0;--gSand:#D9CCB4;--gE:#26322A;--gO:#26322A;--gP:#F1ECE3;--gInk:#1C211D;
+    --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    --wide:Karla,sans-serif}
+  [data-style="green"] body{background:var(--gP)}
+  [data-style="green"] .g-label,[data-style="green"] .sub,[data-style="green"] .when,[data-style="green"] .verse-label,[data-style="green"] .note b,[data-style="green"] .tile::before,[data-style="green"] .g-top,[data-style="green"] .foot .meta{font-family:var(--wide)}
+  /* Masthead: a dark forest block with grain, the monogram and the greeting */
+  [data-style="green"] .g-mast{position:relative;overflow:hidden;background:var(--gF);color:var(--gP);padding:22px 26px 30px;margin:0 0 20px}
+  [data-style="green"] .g-mast::after,[data-style="green"] .hero::after,[data-style="green"] .tile::after,[data-style="green"] .g-band::after{content:'';position:absolute;inset:0;background:var(--grain);opacity:.16;mix-blend-mode:overlay;pointer-events:none}
+  [data-style="green"] .g-top{color:var(--gS);border-bottom-color:rgba(205,187,160,.35)!important}
+  [data-style="green"] .g-row{align-items:flex-end}
+  [data-style="green"] .g-row h1{color:var(--gP);font-weight:300;font-size:clamp(54px,10vw,104px);line-height:.9}
+  [data-style="green"] .g-dek{color:var(--gSand)!important}
+  [data-style="green"] .g-mark{display:block!important;position:absolute;right:26px;top:58px;width:clamp(64px,11vw,104px);color:var(--gSand);opacity:.9}
+  @media (max-width:640px){[data-style="green"] .g-mark{top:auto;bottom:30px;width:52px} [data-style="green"] .g-dek{padding-right:64px}}
+  [data-style="green"] .g-waves{display:block!important;position:absolute;left:0;bottom:-2px;width:100%;height:22px;color:#E4DCCD}
+  [data-style="green"] .g-band{display:block!important;position:relative;overflow:hidden;background:var(--gF);color:var(--gSand);margin:0 0 22px;padding:10px 0;white-space:nowrap;font-family:var(--wide);font-size:11px;font-weight:700;letter-spacing:.42em}
+  [data-style="green"] .search{border:1.5px solid var(--gInk);background:#F5F1EA}
+  [data-style="green"] .search button,[data-style="green"] .todo-add button{background:var(--gF)!important;color:var(--gP)!important;border-radius:0!important}
+  /* Today: weather and verse on a moss panel */
+  [data-style="green"] .hero{position:relative;overflow:hidden;background:#E4DCCD;color:var(--gInk);padding:24px 26px 28px}
+  [data-style="green"] .letter{position:relative;z-index:1}
+  [data-style="green"] .hero .g-label{color:var(--gInk)!important} [data-style="green"] .hero .g-label span{color:#7A6A4F!important}
+  [data-style="green"] .hero .g-label{border-top-color:var(--gInk)!important}
+  [data-style="green"] .weather svg{background:var(--gF);stroke:var(--gP);border-radius:50%}
+  [data-style="green"] .w-sub{color:#5E5A50!important} [data-style="green"] .quip{color:var(--gF)!important}
+  [data-style="green"] .w-main{color:var(--gInk)}
+  [data-style="green"] .verse{border-top:1px solid #BDB3A0}
+  [data-style="green"] .verse-label,[data-style="green"] .verse-foot,[data-style="green"] .copy{color:#5E5A50!important}
+  [data-style="green"] .verse-text{color:var(--gInk)!important;font-size:clamp(28px,3.4vw,38px)!important;line-height:1.15!important}
+  [data-style="green"] .verse-foot a{color:var(--gInk)!important}
+  /* Coming up and the menu: a ruled table */
+  [data-style="green"] .today{border:1.5px solid var(--gInk);padding:0 18px 16px!important;background:#F5F1EA}
+  [data-style="green"] .today .sub{border-top:0;margin:0 -18px 0;padding:10px 18px;background:var(--gInk);color:var(--gP)}
+  [data-style="green"] .today .sub::before{color:var(--gSand)}
+  [data-style="green"] .today .sub + div{margin-top:8px}
+  [data-style="green"] .rows li{grid-template-columns:110px minmax(0,1fr);border-bottom:1px solid #BFB8A8}
+  [data-style="green"] .rows li .when{border-right:1px solid #BFB8A8;padding-right:10px;align-self:stretch;display:flex;align-items:center}
+  [data-style="green"] .today .more{display:inline-block;margin-top:10px}
+  /* To do */
+  [data-style="green"] .todo{background:#F5F1EA!important;border:1.5px solid var(--gInk);padding:0 22px 20px!important;margin-top:28px!important}
+  [data-style="green"] .todo-head{display:flex!important;justify-content:space-between;align-items:baseline;margin:0 -22px 14px!important;padding:12px 22px;background:var(--gF);color:var(--gP)}
+  [data-style="green"] .todo-head .g-label,[data-style="green"] .todo-head .g-label span{color:var(--gP)!important;border:0!important;margin:0!important;padding:0!important}
+  [data-style="green"] .todo-head .g-label span{color:var(--gSand)!important}
+  [data-style="green"] .todo-count{color:var(--gS)}
+  [data-style="green"] .todo-filters button{border-radius:0;padding:6px 12px;background:transparent;box-shadow:inset 0 0 0 1px var(--gInk);color:var(--gInk);font-family:var(--wide);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+  [data-style="green"] .todo-filters button[aria-pressed="true"]{background:var(--gInk);color:var(--gP)}
+  [data-style="green"] .src{border-radius:0;font-family:var(--wide);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+  [data-style="green"] .ti .tk{border-radius:0;border-color:var(--gM)} [data-style="green"] .ti .tk.on{background:var(--gM)}
+  /* Apps: colour blocks with grain */
+  [data-style="green"] .tiles li .tile{--tb:#E4DCCD;--tc:var(--gInk)}
+  [data-style="green"] .tiles li:nth-child(4n+1) .tile,[data-style="green"] .tiles li:nth-child(4n+4) .tile{--tb:var(--gF);--tc:var(--gP)}
+  @media (max-width:900px){[data-style="green"] .tiles li:nth-child(n) .tile{--tb:#E4DCCD;--tc:var(--gInk)} [data-style="green"] .tiles li:nth-child(4n+1) .tile,[data-style="green"] .tiles li:nth-child(4n+4) .tile{--tb:var(--gF);--tc:var(--gP)}}
+  [data-style="green"] .tile,[data-style="green"] .tile.app,[data-style="green"] .tile.t-red,[data-style="green"] .tile.t-line,[data-style="green"] div.tile{background:var(--tb,var(--gF))!important;color:var(--tc,var(--gP))!important;border-color:var(--tb,var(--gF))!important;overflow:hidden}
+  [data-style="green"] .tile:hover{filter:brightness(1.07)}
+  [data-style="green"] .tile{aspect-ratio:1;min-height:0!important;height:100%}
+  [data-style="green"] .tile .appic{border-radius:50%!important;background:var(--gP);padding:6px;width:50px!important;height:50px!important}
+  [data-style="green"] .tile strong{font-weight:300!important;font-size:clamp(28px,3vw,36px)!important;line-height:1}
+  [data-style="green"] .tile .soon{color:inherit!important;opacity:.7}
+  [data-style="green"] .apps-head .g-label,[data-style="green"] .todo + .apps-head .g-label{border-top:1.5px solid var(--gInk)}
+  [data-style="green"] .foot{background:var(--gInk);color:var(--gS);padding:16px 20px;border:0}
+  [data-style="green"] .foot .meta,[data-style="green"] .foot button,[data-style="green"] .foot a{color:var(--gS)!important}
+  [data-style="green"] .btn{background:var(--gF)!important} [data-style="green"] .btn:hover{background:var(--gInk)}
+  
+  .g-mark,.g-waves,.g-band{display:none}
+
   /* Search and the combined to-do list */
   .search{display:flex;gap:10px;align-items:center;margin:0 0 22px;background:var(--paper);border:2px solid var(--red);border-radius:999px;padding:6px 6px 6px 18px;max-width:640px;color:var(--red2);box-shadow:0 6px 18px rgba(120,10,20,.08)}
   .search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:16px;color:var(--wine);min-height:40px}
@@ -265,7 +336,7 @@
   [data-style="green"] .ti .sb,[data-style="green"] .todo-count,[data-style="green"] .todo-note,[data-style="green"] .msg{color:#6B6F66}
   [data-style="green"] .todo-note button{color:#1F2420}
   [data-style="green"] .todo-count{display:block;margin-top:-6px;margin-bottom:6px}
-  [data-style="green"] .todo-filters button{border-radius:0;background:none;color:#1F2420;border-bottom:2px solid transparent;padding:4px 0;margin-right:14px;font-weight:500}
+  [data-style="green"] .todo-filters button{border-radius:0;padding:6px 12px;background:none;color:#1F2420;border-bottom:2px solid transparent;padding:4px 0;margin-right:14px;font-weight:500}
   [data-style="green"] .todo-filters button[aria-pressed="true"]{background:none;color:#1F2420;border-bottom-color:#4F5E43}
   [data-style="green"] .ti{border-bottom-color:#CFC9BC}
   [data-style="green"] .ti .tk{border-radius:0;border:1px solid #1F2420}
@@ -285,8 +356,11 @@
 <div class="wrap">
   <header class="g-only g-mast">
     <div class="g-top"><span>The Johnston Home</span><span id="g-issue"></span></div>
-    <div class="g-row"><h1 id="g-hello">Good morning.</h1><p class="g-dek">A quiet record of the day: weather, word, table and plans.</p></div>
+    <div class="g-row"><h1 id="g-hello">Good morning.</h1></div>
+    <svg class="g-mark" viewBox="0 0 100 160" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><rect x="4" y="4" width="92" height="152" rx="46"/><rect x="16" y="16" width="68" height="128" rx="34" stroke-width="1.5"/><path d="M62 40v62a16 16 0 0 1-32 0" stroke-width="7" stroke-linecap="square"/><path d="M16 80h20M64 80h20" stroke-width="1.5"/></svg>
+    <svg class="g-waves" viewBox="0 0 400 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22V12c40 0 40-10 80-10s40 10 80 10 40-10 80-10 40 10 80 10 40-10 80-10v20z" fill="currentColor"/></svg>
   </header>
+  <div class="g-band" aria-hidden="true">THE · JOHNSTON · HOME · FAITH · FAMILY · TABLE · THE · JOHNSTON · HOME · FAITH · FAMILY · TABLE · THE · JOHNSTON · HOME · FAITH · FAMILY · TABLE ·</div>
   <form class="search" role="search" onsubmit="event.preventDefault();const q=this.q.value.trim();if(q){window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener');this.q.value='';}">
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     <input name="q" type="search" placeholder="Search Google…" aria-label="Search Google" enterkeyhint="search">
@@ -376,6 +450,12 @@
     <li><a class="tile app th-swap" href="./swap/">
       <img class="appic" src="./swap/icon-192.png" alt="" width="58" height="58" loading="lazy">
       <span><strong>Swap well</strong><span class="d">Check ingredients, find better swaps</span></span></a></li>
+    <li><a class="tile app th-bible" href="./bible/">
+      <img class="appic" src="./bible/icon-192.png" alt="" width="58" height="58" loading="lazy">
+      <span><strong>Through the Bible</strong><span class="d">2027 reading plan, ticked day by day</span></span></a></li>
+    <li><a class="tile app th-goals" href="./goals/">
+      <img class="appic" src="./goals/icon-192.png" alt="" width="58" height="58" loading="lazy">
+      <span><strong>Goals &amp; Grace</strong><span class="d">My year, our goals, then &amp; now</span></span></a></li>
     <li><a class="tile app th-checkin" href="./checkin/">
       <img class="appic" src="./checkin/icon-192.png" alt="" width="58" height="58" loading="lazy">
       <span><strong>Check-in</strong><span class="d">My habits this week, and a monthly check-in</span></span></a></li>
@@ -1003,7 +1083,9 @@ async function loadTodos(){
   const order = {'Google Tasks':0, Workout:1, Repeating:2, Kitchen:3, Kids:4, Home:5, Someday:6, Garden:7};
   items.sort((a,b)=>(a.done-b.done) || order[a.src]-order[b.src]);
   // Each person chooses which lists show on their own dashboard
-  try{ const pd = await getDoc(doc(db,'households',HOUSEHOLD,'prefs',me())); window.hiddenSrc = (pd.exists() && pd.data().hiddenSources) || []; }catch(e){}
+  // Garden jobs are opt-in (asked 21 Dec 2026): they only show for whoever ticks "Garden" in "Show on my dashboard", so Nathan doesn't get Thea's garden jobs
+  try{ const pd = await getDoc(doc(db,'households',HOUSEHOLD,'prefs',me())); window.hiddenSrc = (pd.exists() && pd.data().hiddenSources) || []; window.gardenOn = !!(pd.exists() && pd.data().gardenOn); }catch(e){}
+  if(!window.gardenOn && !window.hiddenSrc.includes('Garden')) window.hiddenSrc = [...window.hiddenSrc, 'Garden'];
   todoAll = items.slice();
   for(let i=items.length-1;i>=0;i--) if(window.hiddenSrc.includes(items[i].src)) items.splice(i,1);
   if(oldShared) note = (note ? note + ' · ' : '') + `${oldShared} item${oldShared>1?'s':''} from the old shared list can be moved to your private list. <button onclick="DASH.moveShared(this)">Move them to my list</button>`;
@@ -1081,7 +1163,8 @@ window.DASH = {
   async delRoutine(id){ if(!confirm('Delete this repeating task?')) return; try{ await deleteDoc(pv('routines', id)); }catch(e){} loadTodos(); },
   toggleSources(){ showTodos({srcOpen: !todoState.srcOpen}); },
   async setSource(k, on){ const hid = new Set(window.hiddenSrc); on ? hid.delete(k) : hid.add(k); window.hiddenSrc = [...hid];
-    try{ await setDoc(doc(db,'households',HOUSEHOLD,'prefs',me()), {hiddenSources:window.hiddenSrc}, {merge:true}); }catch(e){} loadTodos(); },
+    const upd = {hiddenSources:window.hiddenSrc.filter(x => x !== 'Garden')}; if(k === 'Garden') upd.gardenOn = !!on;
+    try{ await setDoc(doc(db,'households',HOUSEHOLD,'prefs',me()), upd, {merge:true}); }catch(e){} loadTodos(); },
   async moveShared(btn){ if(btn) { btn.disabled = true; btn.textContent = 'Moving…'; }
     try{ for(const c of ['todo_items','todo_categories','todo_photos','routines']){ const snap = await getDocs(collection(db,'households',HOUSEHOLD,c));
         for(const d of snap.docs){ await setDoc(pv(c, d.id), d.data()); await deleteDoc(d.ref); } } }

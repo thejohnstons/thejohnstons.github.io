@@ -81,25 +81,35 @@
   .style-btn[aria-pressed="true"]{text-decoration:none;font-weight:700;cursor:default}
 
   /* ===== Classic green (Nathan's style) ===== */
-  [data-style="green"]{--bg:#F7F5F1;--card:transparent;--ink:#1F2420;--muted:#6B6F66;--lilac:#ECE7DD;--wave:#ECE7DD;--peach:#ECE7DD;--chart:#ECE7DD;--line:#CFC9BC;
+  [data-style="green"]{--bg:#F1ECE3;--card:transparent;--ink:#1F2420;--muted:#6B6F66;--lilac:#E4DCCD;--wave:#E4DCCD;--peach:#E4DCCD;--chart:#E4DCCD;--line:#CFC9BC;
     --script:"Cormorant Garamond",Georgia,serif;--caps:Karla,"Helvetica Neue",Arial,sans-serif;--sans:Karla,"Helvetica Neue",Arial,sans-serif}
   [data-style="green"] .logo .s{font-weight:400;font-size:clamp(46px,7vw,70px);letter-spacing:-.015em}
   [data-style="green"] .top{border-bottom:1px solid #1F2420;padding-bottom:16px}
   [data-style="green"] nav.main button{border-radius:0;font-weight:500;letter-spacing:0;text-transform:none;font-size:14px;border-bottom:2px solid transparent;padding:4px 0;margin-right:14px}
-  [data-style="green"] nav.main button[aria-current="page"]{background:none;color:#1F2420;border-bottom-color:#4F5E43}
+  [data-style="green"] nav.main button[aria-current="page"]{background:none;color:#1F2420;border-bottom-color:#26322A}
   [data-style="green"] .band{display:none}
   [data-style="green"] .card,[data-style="green"] .peach,[data-style="green"] .chart{border-radius:0;border-top:1px solid #1F2420;padding:12px 0;background:none}
-  [data-style="green"] .chart{background:#ECE7DD;padding:16px 18px;border-top:0}
+  [data-style="green"] .chart{background:#E4DCCD;padding:16px 18px;border-top:0}
   [data-style="green"] h2.h{font-size:11.5px;letter-spacing:.16em}
   [data-style="green"] .scr{font-style:italic;color:#6B6F66;font-size:20px}
   [data-style="green"] .chip,[data-style="green"] .idea,[data-style="green"] .btn,[data-style="green"] .in,[data-style="green"] .gcard,[data-style="green"] .modal,[data-style="green"] .diet,[data-style="green"] .msg,[data-style="green"] .checks{border-radius:0}
-  [data-style="green"] .chip.on,[data-style="green"] .btn{background:#4F5E43;color:#F7F5F1}
+  [data-style="green"] .chip.on,[data-style="green"] .btn{background:#26322A;color:#F1ECE3}
   [data-style="green"] .btn.ghost{background:transparent;color:#1F2420}
   [data-style="green"] .gcard{box-shadow:none!important;border-bottom:1px solid #CFC9BC}
   [data-style="green"] .stripes{background:none;padding:0;border-radius:0;border-top:1px solid #1F2420}
   [data-style="green"] .stripes > div{background:none;padding:12px 0;border-radius:0}
-  [data-style="green"] .modal{background:#F7F5F1}
-  [data-style="green"] .diet{background:#ECE7DD}
+  [data-style="green"] .modal{background:#F1ECE3}
+  [data-style="green"] .diet{background:#E4DCCD}
+
+  /* ===== Classic green, refreshed (21 Dec 2026, to match Nathan's dashboard) =====
+     One dark forest green, warm sand and cream. The top bar is a dark forest block with a little grain. */
+  [data-style="green"] header.top,[data-style="green"] header.band,[data-style="green"] .mast{position:relative;overflow:hidden;background:#26322A!important;color:#F1ECE3!important;padding:16px 18px 18px!important;border:0!important;margin-bottom:18px}
+  [data-style="green"] header.top::after,[data-style="green"] header.band::after,[data-style="green"] .mast::after{content:'';display:block!important;position:absolute;inset:0;pointer-events:none;opacity:.16;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+  [data-style="green"] header.top *,[data-style="green"] header.band *,[data-style="green"] .mast *{color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
+  [data-style="green"] header.top a[aria-current],[data-style="green"] header.top [aria-current="page"],[data-style="green"] header.top .on,[data-style="green"] header.top [aria-selected="true"],[data-style="green"] header.band [aria-current="page"]{border-bottom-color:#D9CCB4!important;color:#D9CCB4!important}
+  [data-style="green"] header.top button,[data-style="green"] header.band button,[data-style="green"] .mast button{background:transparent!important;color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
+  [data-style="green"] header.top button[aria-pressed="true"],[data-style="green"] header.top button[aria-selected="true"],[data-style="green"] header.top button.on,[data-style="green"] header.top .btn,[data-style="green"] header.band .btn,[data-style="green"] .mast .btn{background:#F1ECE3!important;color:#26322A!important;border-color:#F1ECE3!important}
+  [data-style="green"] header.top button[aria-pressed="true"] *,[data-style="green"] header.top .btn *,[data-style="green"] header.band .btn *,[data-style="green"] .mast .btn *{color:#26322A!important}
 </style>
 </head>
 <body>

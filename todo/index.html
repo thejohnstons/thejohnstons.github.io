@@ -39,7 +39,7 @@
   .bar input{flex:1 1 260px;min-width:0;border:0;background:transparent;min-height:44px;padding:0 14px;font-size:16px}
   .bar input:focus{outline:none}
   .bar input[type=date]{flex:0 0 auto;width:auto;min-height:40px;border-radius:999px;background:var(--sand);font-size:14px;font-weight:700;padding:0 12px;color:var(--ink)}
-  [data-style="green"] .bar input[type=date]{border-radius:0;background:#ECE7DD}
+  [data-style="green"] .bar input[type=date]{border-radius:0;background:#E4DCCD}
   .bar select{border:0;border-radius:999px;padding:8px 12px;font-weight:700;font-size:14px;min-height:40px;background:var(--sand)}
   .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--cream);font-weight:700}
   .cats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -76,7 +76,7 @@
   .lnk{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--ink);background:var(--sand);border-radius:999px;padding:3px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lnk:hover{text-decoration:underline}
   .mk{font-size:12.5px;color:var(--muted);text-decoration:underline}
-  [data-style="green"] .lnk{border-radius:0;background:#ECE7DD}
+  [data-style="green"] .lnk{border-radius:0;background:#E4DCCD}
   textarea.in{font:inherit;resize:vertical;min-height:90px}
   .empty{text-align:center;color:var(--muted);font-size:14px;padding:8px}
   .list{background:var(--cream);border-radius:28px;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
@@ -92,24 +92,24 @@
   .foot .link[aria-pressed="true"]{text-decoration:none;font-weight:800}
 
   /* ===== Classic green (Nathan's style) ===== */
-  [data-style="green"]{--sand:#F7F5F1;--cream:transparent;--card:transparent;--ink:#1F2420;--muted:#6B6F66;--line:#CFC9BC;--tomato:#4F5E43;
+  [data-style="green"]{--sand:#F1ECE3;--cream:transparent;--card:transparent;--ink:#1F2420;--muted:#6B6F66;--line:#CFC9BC;--tomato:#26322A;
     --script:"Cormorant Garamond",Georgia,serif;--round:Karla,"Helvetica Neue",Arial,sans-serif;--sans:Karla,"Helvetica Neue",Arial,sans-serif}
   [data-style="green"] body{font-size:15px}
   [data-style="green"] .logo{transform:none;text-shadow:none;font-weight:400;font-size:clamp(46px,7vw,70px);color:#1F2420;letter-spacing:-.015em}
   [data-style="green"] .top{border-bottom:1px solid #1F2420;padding-bottom:18px}
   [data-style="green"] nav.views button{border-radius:0;background:none;border-bottom:2px solid transparent;padding:4px 0;margin-right:16px;font-weight:500;letter-spacing:0}
-  [data-style="green"] nav.views button[aria-pressed="true"]{background:none;color:#1F2420;border-bottom-color:#4F5E43}
+  [data-style="green"] nav.views button[aria-pressed="true"]{background:none;color:#1F2420;border-bottom-color:#26322A}
   [data-style="green"] .adder{background:none;border-radius:0;border-top:1px solid #1F2420;padding:12px 0 0}
   [data-style="green"] .adder .s,[data-style="green"] .have h2,[data-style="green"] .group-h{font-style:italic;font-weight:400}
   [data-style="green"] .bar{border-radius:0;box-shadow:none;border:1px solid #CFC9BC}
-  [data-style="green"] .bar select{border-radius:0;background:#ECE7DD}
-  [data-style="green"] .btn{border-radius:0;background:#4F5E43;color:#F7F5F1}
-  [data-style="green"] .cat{border-radius:0;background:#ECE7DD!important}
+  [data-style="green"] .bar select{border-radius:0;background:#E4DCCD}
+  [data-style="green"] .btn{border-radius:0;background:#26322A;color:#F1ECE3}
+  [data-style="green"] .cat{border-radius:0;background:#E4DCCD!important}
   [data-style="green"] .cat svg{display:none}
   [data-style="green"] .have{background:none;border-radius:0;border-top:1px solid #1F2420;padding:12px 0 0}
   [data-style="green"] .have button{width:auto;height:auto;padding:8px 14px;border:1px solid #1F2420;color:#1F2420;border-radius:0}
   [data-style="green"] .have button svg{display:none}
-  [data-style="green"] .have button[aria-pressed="true"]{background:#4F5E43;color:#F7F5F1;outline:none}
+  [data-style="green"] .have button[aria-pressed="true"]{background:#26322A;color:#F1ECE3;outline:none}
   [data-style="green"] .cols{margin-top:10px}
   [data-style="green"] .col,[data-style="green"] .list{border-radius:0;border-top:1px solid #1F2420;padding:12px 0}
   [data-style="green"] .col .stamp{margin-top:0;justify-content:flex-start}
@@ -117,14 +117,24 @@
   [data-style="green"] .col .stamp .gl{display:flex!important}
   [data-style="green"] .card{border-radius:0;box-shadow:none;border-bottom:1px solid #CFC9BC;padding:12px 0}
   [data-style="green"] .tick{border-radius:0;border-width:1px}
-  [data-style="green"] .modal{border-radius:0;background:#F7F5F1}
+  [data-style="green"] .modal{border-radius:0;background:#F1ECE3}
   [data-style="green"] .in{border-radius:0;border-width:1px}
-  [data-style="green"] .msg{border-radius:0;background:#ECE7DD}
-  [data-style="green"] .upnext{border-radius:0;border:1px solid #CFC9BC;background:none} [data-style="green"] .meta .due{border-radius:0;background:#ECE7DD;color:#1F2420} [data-style="green"] .meta .due.late{background:#4F5E43;color:#F7F5F1}
+  [data-style="green"] .msg{border-radius:0;background:#E4DCCD}
+  [data-style="green"] .upnext{border-radius:0;border:1px solid #CFC9BC;background:none} [data-style="green"] .meta .due{border-radius:0;background:#E4DCCD;color:#1F2420} [data-style="green"] .meta .due.late{background:#26322A;color:#F1ECE3}
   .style-btn{text-decoration:underline;text-underline-offset:3px}
   .style-btn[aria-pressed="true"]{text-decoration:none;font-weight:800;cursor:default}
 .mk.add{opacity:.6;font-weight:600}
 .mk.add:hover,.mk.add:focus-visible{opacity:1}
+
+  /* ===== Classic green, refreshed (21 Dec 2026, to match Nathan's dashboard) =====
+     One dark forest green, warm sand and cream. The top bar is a dark forest block with a little grain. */
+  [data-style="green"] header.top,[data-style="green"] header.band,[data-style="green"] .mast{position:relative;overflow:hidden;background:#26322A!important;color:#F1ECE3!important;padding:16px 18px 18px!important;border:0!important;margin-bottom:18px}
+  [data-style="green"] header.top::after,[data-style="green"] header.band::after,[data-style="green"] .mast::after{content:'';display:block!important;position:absolute;inset:0;pointer-events:none;opacity:.16;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+  [data-style="green"] header.top *,[data-style="green"] header.band *,[data-style="green"] .mast *{color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
+  [data-style="green"] header.top a[aria-current],[data-style="green"] header.top [aria-current="page"],[data-style="green"] header.top .on,[data-style="green"] header.top [aria-selected="true"],[data-style="green"] header.band [aria-current="page"]{border-bottom-color:#D9CCB4!important;color:#D9CCB4!important}
+  [data-style="green"] header.top button,[data-style="green"] header.band button,[data-style="green"] .mast button{background:transparent!important;color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
+  [data-style="green"] header.top button[aria-pressed="true"],[data-style="green"] header.top button[aria-selected="true"],[data-style="green"] header.top button.on,[data-style="green"] header.top .btn,[data-style="green"] header.band .btn,[data-style="green"] .mast .btn{background:#F1ECE3!important;color:#26322A!important;border-color:#F1ECE3!important}
+  [data-style="green"] header.top button[aria-pressed="true"] *,[data-style="green"] header.top .btn *,[data-style="green"] header.band .btn *,[data-style="green"] .mast .btn *{color:#26322A!important}
 </style>
 </head>
 <body>
@@ -364,6 +374,26 @@ window.T = {
   delCat: id=>{ const n=S.items.filter(t=>t.category===id).length; if(!confirm(n?`${n} task${n===1?'':'s'} use this category. Remove it anyway? They'll show under “Other”.`:'Remove this category?')) return; safe(F.remove('~todo_categories', id)); S.ui.modal=null; render(); }
 };
 
+
+/* One-time (asked 19 Dec 2026): spread out the "Be ready" emergency-prep tasks so none start overdue.
+   Only moves tasks that aren't done; counts from the day this first runs. Thea tweaks dates herself after that. */
+async function respacePrep(email){
+  const marker = 'prep-respace-1-'+String(email).toLowerCase().replace(/[^a-z0-9]/g,'-');
+  if(await F.getOne('meta', marker)) return;
+  const add = (d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+  const today = new Date(); today.setHours(0,0,0,0);
+  let next = add(today, 2), moved = 0;
+  for(let i=1;i<=19;i++){
+    const id = 'ready'+String(i).padStart(2,'0'), t = await F.getOne('~todo_items', id);
+    if(!t || t.done) continue;
+    await F.patch('~todo_items', id, {due:F.isoDate(next)}); moved++;
+    next = add(next, i<=7 ? 3 : 6);
+  }
+  const w = await F.getOne('~todo_items', 'ready20');
+  if(w && !w.done && w.due && w.due < F.isoDate(today)){ await F.patch('~todo_items', 'ready20', {due:F.isoDate(add(today, (6-today.getDay()+7)%7 || 7))}); moved++; }
+  await F.put('meta', {id:marker, at:Date.now(), moved});
+}
+
 /* ---------- Start ---------- */
 F.watchUser(async (u, why)=>{
   if(why==='noConfig'){ S.status='noConfig'; render(); return; }
@@ -375,6 +405,7 @@ F.watchUser(async (u, why)=>{
   try{ await F.seedOnce('todo-seeded-'+String(u.email).toLowerCase().replace(/[^a-z0-9]/g,'-'), [['~todo_categories', DEFAULT_CATS]]); }catch(e){ if(e.code==='permission-denied'){ S.status='denied'; render(); return; } }
   const err = e=>{ if(e && e.code==='permission-denied'){ S.status='denied'; render(); } };
   F.listen('~todo_items', l=>{ S.items=l; liveRender(); }, err);
+  respacePrep(u.email).catch(()=>{});
   F.listen('~todo_categories', l=>{ S.cats=l; if(!l.some(c=>c.id===S.draft.cat) && l[0]) S.draft.cat=l[0].id; liveRender(); }, err);
   // Items from the old shared list (before lists became private) can be moved across
   try{ const old = await F.getAll('todo_items'); const oldR = await F.getAll('routines');

@@ -91,7 +91,7 @@
   .g-only{display:none}
 
   /* ===== Classic green (Nathan's style) ===== */
-  [data-style="green"]{--bg:#F7F5F1;--card:transparent;--ink:#1F2420;--rust:#1F2420;--tomato:#4F5E43;--muted:#6B6F66;--blush:#CFC9BC;--cream:#ECE7DD;
+  [data-style="green"]{--bg:#F1ECE3;--card:transparent;--ink:#1F2420;--rust:#1F2420;--tomato:#26322A;--muted:#6B6F66;--blush:#CFC9BC;--cream:#E4DCCD;
     --chunk:"Cormorant Garamond",Georgia,serif;--serif:"Cormorant Garamond",Georgia,serif;--hand:"Cormorant Garamond",Georgia,serif;--sans:Karla,"Helvetica Neue",Arial,sans-serif}
   [data-style="green"] body{font-size:15px}
   [data-style="green"] .g-only{display:block}
@@ -106,8 +106,8 @@
   [data-style="green"] .hero p.lede{font-style:italic;color:#6B6F66;font-size:20px}
   [data-style="green"] .h2,[data-style="green"] .kidhead h2{font-family:var(--sans);font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#1F2420}
   [data-style="green"] .h2row{border-top:1px solid #1F2420;padding-top:10px}
-  [data-style="green"] .link{border-radius:0;background:#ECE7DD!important;min-height:170px}
-  [data-style="green"] .link:first-child{background:#4F5E43!important;color:#F7F5F1}
+  [data-style="green"] .link{border-radius:0;background:#E4DCCD!important;min-height:170px}
+  [data-style="green"] .link:first-child{background:#26322A!important;color:#F1ECE3}
   [data-style="green"] .link strong{font-size:30px}
   [data-style="green"] .link svg,[data-style="green"] .kidhead .av{display:none}
   [data-style="green"] .addtile{border-radius:0;border:1px solid #CFC9BC;font-style:italic}
@@ -116,16 +116,26 @@
   [data-style="green"] .field{border-bottom:1px solid #CFC9BC}
   [data-style="green"] .field b{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6B6F66;font-weight:700}
   [data-style="green"] .tick{border-radius:0;border-width:1px}
-  [data-style="green"] .tick.on{background:#4F5E43;border-color:#4F5E43}
+  [data-style="green"] .tick.on{background:#26322A;border-color:#26322A}
   [data-style="green"] .date{border-bottom:1px solid #CFC9BC}
-  [data-style="green"] .who{border-radius:0;background:#ECE7DD!important;color:#1F2420!important}
-  [data-style="green"] .btn{border-radius:0;background:#4F5E43}
+  [data-style="green"] .who{border-radius:0;background:#E4DCCD!important;color:#1F2420!important}
+  [data-style="green"] .btn{border-radius:0;background:#26322A}
   [data-style="green"] .btn.ghost{background:transparent;color:#1F2420;border-width:1px}
   [data-style="green"] .in{border-radius:0;border:1px solid #CFC9BC}
-  [data-style="green"] .modal{border-radius:0;background:#F7F5F1}
-  [data-style="green"] .msg{border-radius:0;background:#ECE7DD}
+  [data-style="green"] .modal{border-radius:0;background:#F1ECE3}
+  [data-style="green"] .msg{border-radius:0;background:#E4DCCD}
   .style-btn{text-decoration:underline;text-underline-offset:3px}
   .style-btn[aria-pressed="true"]{text-decoration:none;font-weight:800;cursor:default}
+
+  /* ===== Classic green, refreshed (21 Dec 2026, to match Nathan's dashboard) =====
+     One dark forest green, warm sand and cream. The top bar is a dark forest block with a little grain. */
+  [data-style="green"] header.top,[data-style="green"] header.band,[data-style="green"] .mast{position:relative;overflow:hidden;background:#26322A!important;color:#F1ECE3!important;padding:16px 18px 18px!important;border:0!important;margin-bottom:18px}
+  [data-style="green"] header.top::after,[data-style="green"] header.band::after,[data-style="green"] .mast::after{content:'';display:block!important;position:absolute;inset:0;pointer-events:none;opacity:.16;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+  [data-style="green"] header.top *,[data-style="green"] header.band *,[data-style="green"] .mast *{color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
+  [data-style="green"] header.top a[aria-current],[data-style="green"] header.top [aria-current="page"],[data-style="green"] header.top .on,[data-style="green"] header.top [aria-selected="true"],[data-style="green"] header.band [aria-current="page"]{border-bottom-color:#D9CCB4!important;color:#D9CCB4!important}
+  [data-style="green"] header.top button,[data-style="green"] header.band button,[data-style="green"] .mast button{background:transparent!important;color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
+  [data-style="green"] header.top button[aria-pressed="true"],[data-style="green"] header.top button[aria-selected="true"],[data-style="green"] header.top button.on,[data-style="green"] header.top .btn,[data-style="green"] header.band .btn,[data-style="green"] .mast .btn{background:#F1ECE3!important;color:#26322A!important;border-color:#F1ECE3!important}
+  [data-style="green"] header.top button[aria-pressed="true"] *,[data-style="green"] header.top .btn *,[data-style="green"] header.band .btn *,[data-style="green"] .mast .btn *{color:#26322A!important}
 </style>
 </head>
 <body>
