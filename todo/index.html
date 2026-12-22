@@ -135,6 +135,8 @@
   [data-style="green"] header.top button,[data-style="green"] header.band button,[data-style="green"] .mast button{background:transparent!important;color:#F1ECE3!important;border-color:rgba(241,236,227,.4)!important}
   [data-style="green"] header.top button[aria-pressed="true"],[data-style="green"] header.top button[aria-selected="true"],[data-style="green"] header.top button.on,[data-style="green"] header.top .btn,[data-style="green"] header.band .btn,[data-style="green"] .mast .btn{background:#F1ECE3!important;color:#26322A!important;border-color:#F1ECE3!important}
   [data-style="green"] header.top button[aria-pressed="true"] *,[data-style="green"] header.top .btn *,[data-style="green"] header.band .btn *,[data-style="green"] .mast .btn *{color:#26322A!important}
+  .need{outline:3px solid #D9563A!important;outline-offset:1px}
+  .pickday{border:0;cursor:pointer;font:inherit;background:#FCE2DB;color:#9A3A22;border-radius:999px;padding:2px 8px}
 </style>
 </head>
 <body>
@@ -143,7 +145,9 @@
 <script type="module">
 import * as F from '../family.js';
 const {esc, uid} = F;
-const PRI = [['soon','Soon','do soon','#D9563A','#F8F1E6','#F8F1E6',3],['sometime','Sometime','when I can','#F6B7AB','#FFFFFF','#5A3B2E',5],['oneday','One day','no rush','#C9954A','#F49BBF','#F8F1E6',8]];
+/* Soon tasks have a set day (asked 22 Dec 2026): only tasks dated today reach the dashboard.
+   Sometime and One day are lists to chip away at, with no date needed. */
+const PRI = [['soon','Soon','on a set day','#D9563A','#F8F1E6','#F8F1E6',3],['sometime','Sometime','chip away at it','#F6B7AB','#FFFFFF','#5A3B2E',5],['oneday','One day','no rush','#C9954A','#F49BBF','#F8F1E6',8]];
 const TIMES = [['5min','5 minutes'],['30min','half an hour'],['1hr','an hour'],['afternoon','an afternoon'],['day','a day'],['weekend','a weekend']];
 const TIME_RANK = Object.fromEntries(TIMES.map(([k],i)=>[k,i]));
 const HAVE = [['5min','5<br>minutes','#F49BBF',11],['30min','half an<br>hour','#9DBBD8',12],['afternoon','an<br>afternoon','#9C9630',13],['day','a whole<br>day','#D6782B',14]];
@@ -217,7 +221,7 @@ function card(t){
   const c = catOf(t.category);
   return `<article class="card${t.done?' done':''}"><button class="tick${t.done?' on':''}" aria-pressed="${!!t.done}" aria-label="${t.done?'Untick':'Tick'} ${esc(t.text)}" onclick="T.tick('${t.id}')">${t.done?'✓':''}</button>
     <div><button class="t" onclick="T.edit('${t.id}')">${esc(t.text)}</button>
-    <div class="meta"><span class="cat" style="background:${esc(c.colour)}">${doodle(c)}${esc(c.name)}</span>${t.time?`<span class="tm">⏱ ${esc(timeLabel(t.time))}</span>`:''}${t.due && !t.done?(()=>{ const x=dueText(t.due); return `<span class="due ${x.cls}">📅 ${x.t}</span>`; })():''}${t.repeat?`<span class="tm">🔁 ${esc(repLabel(t.repeat).toLowerCase())}</span>`:''}</div>
+    <div class="meta"><span class="cat" style="background:${esc(c.colour)}">${doodle(c)}${esc(c.name)}</span>${t.time?`<span class="tm">⏱ ${esc(timeLabel(t.time))}</span>`:''}${t.due && !t.done?(()=>{ const x=dueText(t.due); return `<span class="due ${x.cls}">📅 ${x.t}</span>`; })():''}${!t.due && !t.done && t.priority==='soon'?`<button class="due pickday" onclick="T.edit('${t.id}')">📅 Pick a day</button>`:''}${t.repeat?`<span class="tm">🔁 ${esc(repLabel(t.repeat).toLowerCase())}</span>`:''}</div>
     ${extras(t)}
     <p class="age">${t.done?'done '+ago(t.done).replace('added ',''):ago(t.added||Date.now())}</p></div></article>`;
 }
@@ -235,7 +239,7 @@ function render(){
   const open = S.items.filter(t=>!t.done && fits(t));
   let main = '';
   if(S.view==='priority'){
-    main = `<div class="cols">${PRI.map(p=>{ const list=open.filter(t=>(t.priority||'sometime')===p[0]).sort((a,b)=>(a.added||0)-(b.added||0));
+    main = `<div class="cols">${PRI.map(p=>{ const list=open.filter(t=>(t.priority||'sometime')===p[0]).sort((a,b)=>p[0]==='soon' ? ((a.due||'9999').localeCompare(b.due||'9999') || (a.added||0)-(b.added||0)) : (a.added||0)-(b.added||0));
       return `<section class="col" aria-label="${p[1]}"><div class="stamp">${stamp(p)}</div>${list.map(card).join('') || `<p class="empty">${S.have?'Nothing that fits.':'Nothing here yet.'}</p>`}
         <button class="linkbtn" style="justify-content:center" onclick="T.quick('${p[0]}')">+ add to ${p[1].toLowerCase()}</button></section>`; }).join('')}</div>`;
   } else if(S.view==='category'){
@@ -261,7 +265,7 @@ function render(){
       <select id="np" aria-label="Priority">${PRI.map(p=>`<option value="${p[0]}" ${S.draft.pri===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select>
       <select id="nc" aria-label="Category">${cats.map(c=>`<option value="${c.id}" ${S.draft.cat===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
       <select id="nt" aria-label="How long it takes">${TIMES.map(([k,l])=>`<option value="${k}" ${S.draft.time===k?'selected':''}>⏱ ${l}</option>`).join('')}</select>
-      <input id="nd" type="date" aria-label="Due date (optional)" title="Due date (optional)">
+      <input id="nd" type="date" aria-label="Day (needed for Soon)" title="Day (needed for Soon tasks)">
       <button class="btn" onclick="T.add()">Add</button></div>
     <div class="cats"><span class="lab">CATEGORIES</span>${cats.map(c=>`<button class="cat" style="background:${esc(c.colour)}" onclick="T.catForm('${c.id}')" aria-label="Edit category ${esc(c.name)}">${doodle(c)}${esc(c.name)}</button>`).join('')}<button class="linkbtn" onclick="T.catForm()">+ new category</button></div>
   </section>
@@ -269,7 +273,7 @@ function render(){
     <div class="opts">${HAVE.map(([k,l,c,seed])=>`<button aria-pressed="${S.have===k}" onclick="T.have('${k}')"><svg width="96" height="96" viewBox="0 0 104 104" aria-hidden="true"><path d="${blob(52,52,49,seed,0.01)}" fill="${c}"/></svg><span>${l}</span></button>`).join('')}</div></section>
   ${S.view==='priority' ? upNext(open) : ''}
   ${main}
-  <p class="foot">${doneMonth?`${doneMonth} ticked off this month · `:''}Tasks marked “Soon”, and dated tasks once their day comes, also show on your dashboard.<br>${F.DEMO?'Demo: nothing is saved':esc(S.user.email)} · <button class="link" onclick="T.signOut()">Sign out</button> · ${F.stylePicker()}</p>
+  <p class="foot">${doneMonth?`${doneMonth} ticked off this month · `:''}Only tasks dated for today show on your dashboard. Soon tasks have a day; Sometime and One day are there to chip away at, whenever suits.<br>${F.DEMO?'Demo: nothing is saved':esc(S.user.email)} · <button class="link" onclick="T.signOut()">Sign out</button> · ${F.stylePicker()}</p>
   ${S.ui.modal?S.ui.modal():''}`;
   document.querySelectorAll('[data-style-pick]').forEach(b=>b.onclick=()=>{ F.saveStyle(S.user && S.user.email, b.dataset.stylePick); render(); });
 }
@@ -349,6 +353,7 @@ window.T = {
   have: k=>{ S.have = S.have===k ? '' : k; render(); },
   quick: p=>{ S.draft.pri=p; render(); const e=$('new'); if(e){ e.focus(); e.scrollIntoView({block:'center'}); } },
   add: ()=>{ const text=val('new').trim(); if(!text) return; S.draft={pri:val('np'), cat:val('nc'), time:val('nt')};
+    if(S.draft.pri==='soon' && !val('nd')){ S.msg = 'Soon tasks get a day. Pick one in the date box, then tap Add.'; render(); const n=$('new'); if(n) n.value=text; const d=$('nd'); if(d){ d.classList.add('need'); d.focus(); try{ d.showPicker && d.showPicker(); }catch(e){} } return; }
     safe(F.put('~todo_items',{id:uid('t'), text, priority:S.draft.pri, category:S.draft.cat, time:S.draft.time, due:val('nd'), repeat:'', added:Date.now(), done:0})); $('new').value=''; if($('nd')) $('nd').value=''; },
   tick: id=>{ const t=S.items.find(x=>x.id===id); if(!t) return;
     if(t.repeat && t.due && !t.done){ const next = nextAfterToday(t.due, t.repeat); S.msg = `Done ✓ Next one: ${dueText(next).t.replace('Due ','')}`;
@@ -358,6 +363,7 @@ window.T = {
   save: id=>{ syncDraft(); const d=S.ui.draft; const text=(d.text||'').trim(); if(!text) return;
     const rep = d.due ? (d.repeat||'') : '';
     if(d.repeat && !d.due){ S.msg = 'Add a due date so the repeat knows where to start.'; }
+    if(d.priority==='soon' && !d.due){ S.msg = 'Soon tasks get a day, so it shows on your dashboard that day. Pick a date, or move it to Sometime.'; render(); const e=$('ef-d'); if(e){ e.classList.add('need'); e.focus(); } return; }
     safe(F.patch('~todo_items', id, {text, priority:d.priority, category:d.category, time:d.time, due:d.due||'', repeat:rep, notes:(d.notes||'').trim(), links:d.links, photos:d.photos})); S.ui.modal=null; S.ui.draft=null; render(); },
   addLink: ()=>{ syncDraft(); let url=val('ef-lu').trim(); if(!url) return; if(!/^https?:\/\//i.test(url)) url='https://'+url; S.ui.draft.links.push({url, label:val('ef-ll').trim()}); render(); },
   delLink: i=>{ syncDraft(); S.ui.draft.links.splice(i,1); render(); },

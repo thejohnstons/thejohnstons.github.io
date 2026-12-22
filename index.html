@@ -108,7 +108,8 @@
   .th-swap{background:#E2D8FF;color:#3A1F86}
   .th-checkin{background:#E6EAF4;color:#2F4A35}
   .th-goals{background:#FCD5E0;color:#8E1B34}
-  .th-bible{background:#26322A;color:#F1ECE3}
+  .th-bible{background:#FBEAEA;color:#C20A16}
+  .th-bible .appic.g-only{display:none} [data-style="green"] .th-bible .appic.g-only{display:block} [data-style="green"] .th-bible .appic.p-only{display:none}
   .th-still{background:#FDE8EF;color:#8E2F59}
   .th-budget{background:#FBE3DE;color:#6B2F35}
   .th-get{background:#DCEFF6;color:#5B1F1F}
@@ -262,7 +263,7 @@
   [data-style="green"] .todo-head .g-label,[data-style="green"] .todo-head .g-label span{color:var(--gP)!important;border:0!important;margin:0!important;padding:0!important}
   [data-style="green"] .todo-head .g-label span{color:var(--gSand)!important}
   [data-style="green"] .todo-count{color:var(--gS)}
-  [data-style="green"] .todo-filters button{border-radius:0;padding:6px 12px;background:transparent;box-shadow:inset 0 0 0 1px var(--gInk);color:var(--gInk);font-family:var(--wide);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+  [data-style="green"] .todo-filters button{border-radius:0;padding:6px 12px!important;background:transparent;box-shadow:inset 0 0 0 1px var(--gInk);color:var(--gInk);font-family:var(--wide);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
   [data-style="green"] .todo-filters button[aria-pressed="true"]{background:var(--gInk);color:var(--gP)}
   [data-style="green"] .src{border-radius:0;font-family:var(--wide);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
   [data-style="green"] .ti .tk{border-radius:0;border-color:var(--gM)} [data-style="green"] .ti .tk.on{background:var(--gM)}
@@ -336,7 +337,7 @@
   [data-style="green"] .ti .sb,[data-style="green"] .todo-count,[data-style="green"] .todo-note,[data-style="green"] .msg{color:#6B6F66}
   [data-style="green"] .todo-note button{color:#1F2420}
   [data-style="green"] .todo-count{display:block;margin-top:-6px;margin-bottom:6px}
-  [data-style="green"] .todo-filters button{border-radius:0;padding:6px 12px;background:none;color:#1F2420;border-bottom:2px solid transparent;padding:4px 0;margin-right:14px;font-weight:500}
+  [data-style="green"] .todo-filters button{border-radius:0;padding:6px 12px!important;background:none;color:#1F2420;border-bottom:2px solid transparent;padding:4px 0;margin-right:14px;font-weight:500}
   [data-style="green"] .todo-filters button[aria-pressed="true"]{background:none;color:#1F2420;border-bottom-color:#4F5E43}
   [data-style="green"] .ti{border-bottom-color:#CFC9BC}
   [data-style="green"] .ti .tk{border-radius:0;border:1px solid #1F2420}
@@ -451,7 +452,8 @@
       <img class="appic" src="./swap/icon-192.png" alt="" width="58" height="58" loading="lazy">
       <span><strong>Swap well</strong><span class="d">Check ingredients, find better swaps</span></span></a></li>
     <li><a class="tile app th-bible" href="./bible/">
-      <img class="appic" src="./bible/icon-192.png" alt="" width="58" height="58" loading="lazy">
+      <img class="appic p-only" src="./bible/icon-red-192.png" alt="" width="58" height="58" loading="lazy">
+      <img class="appic g-only" src="./bible/icon-192.png" alt="" width="58" height="58" loading="lazy">
       <span><strong>Through the Bible</strong><span class="d">2027 reading plan, ticked day by day</span></span></a></li>
     <li><a class="tile app th-goals" href="./goals/">
       <img class="appic" src="./goals/icon-192.png" alt="" width="58" height="58" loading="lazy">
@@ -717,7 +719,7 @@ const ordinal = n => n + (n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&
 function paintRepeatMenu(){
   const el = document.getElementById('todo-rep'); if(!el) return;
   const d = new Date(), wd = WD[d.getDay()], dom = d.getDate(), mon = d.toLocaleDateString('en-AU',{month:'short'});
-  el.innerHTML = [['none','Just once (Someday list)'],['daily','Every day'],['weekly',`Every ${wd}`],['fortnightly',`Every 2nd ${wd}`],['monthly',`Monthly on the ${ordinal(dom)}`],['yearly',`Every year on ${dom} ${mon}`]]
+  el.innerHTML = [['none','Just today (Someday list)'],['daily','Every day'],['weekly',`Every ${wd}`],['fortnightly',`Every 2nd ${wd}`],['monthly',`Monthly on the ${ordinal(dom)}`],['yearly',`Every year on ${dom} ${mon}`]]
     .map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('');
 }
 function repeatLabel(r){
@@ -1000,6 +1002,27 @@ async function loadTodos(){
   const routines = await safeGet(()=>getDocs(pcol('routines')));
   routineList = (routines ? routines.docs : []).map(d=>({...d.data(), id:d.id})).sort((a,b)=>(a.added||0)-(b.added||0));
   routineList.filter(r=>routineDue(r, now)).forEach(r=>items.push({src:'Repeating', text:r.text, sub:repeatLabel(r), done:r.doneOn===t, act:{k:'routine', id:r.id}}));
+  // One-time (22 Dec 2026): spread out the "Be ready" emergency tasks so none start overdue.
+  // Same marker as the Someday list app, so whichever opens first does it, once.
+  if(!window.__respaced){ window.__respaced = true; try{
+    const marker = 'prep-respace-1-'+String(me()).replace(/[^a-z0-9]/g,'-');
+    const mk = await getDoc(doc(db,'households',HOUSEHOLD,'meta',marker));
+    if(!mk.exists()){
+      const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const add = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+      const today0 = new Date(); today0.setHours(0,0,0,0);
+      let next = add(today0, 2), moved = 0;
+      for(let i=1;i<=19;i++){
+        const id = 'ready'+String(i).padStart(2,'0'), snap = await getDoc(pv('todo_items', id));
+        if(!snap.exists() || snap.data().done) continue;
+        await setDoc(pv('todo_items', id), {due:iso(next)}, {merge:true}); moved++;
+        next = add(next, i<=7 ? 3 : 6);
+      }
+      const w = await getDoc(pv('todo_items','ready20'));
+      if(w.exists() && !w.data().done && w.data().due && w.data().due < iso(today0)){ await setDoc(pv('todo_items','ready20'), {due:iso(add(today0, (6-today0.getDay()+7)%7 || 7))}, {merge:true}); moved++; }
+      await setDoc(doc(db,'households',HOUSEHOLD,'meta',marker), {at:Date.now(), moved, from:'dashboard'});
+    }
+  }catch(e){} }
   // Someday list: things marked "Soon"
   const todo = await safeGet(()=>getDocs(pcol('todo_items')));   // Soon tasks, plus anything with a due date that has arrived
   // Old shared lists still waiting to be moved to this person's private list
@@ -1008,16 +1031,19 @@ async function loadTodos(){
     const [ot, orr] = await Promise.all([safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'todo_items'))), safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'routines')))]);
     oldShared = (ot ? ot.size : 0) + (orr ? orr.size : 0);
   }
+  // Only today's tasks (asked 22 Dec 2026): a task shows on the day it's dated for. Earlier ones become one gentle line.
+  let earlier = 0;
   (todo ? todo.docs : []).forEach(d=>{ const v=d.data();
-    const rolled = v.repeat && v.doneOn===t, dueNow = v.due && v.due<=t && !v.done, soon = (v.priority||'sometime')==='soon';
-    if(!(soon || dueNow || rolled)) return;
+    const rolled = v.repeat && v.doneOn===t, dueNow = v.due && v.due===t && !v.done, doneToday = v.due===t && v.done;
+    if(v.due && v.due<t && !v.done){ earlier++; return; }
+    if(!(dueNow || rolled || doneToday)) return;
     if(v.done && Date.now()-v.done >= 12*3600000) return;
-    const sub = rolled ? 'Someday list · done for now' : dueNow ? (v.due<t ? 'Someday list · overdue' : 'Someday list · due today') + (v.repeat ? ' · repeats' : '') : 'Someday list · soon';
+    const sub = rolled ? 'Someday list · done for now' : 'Someday list · today' + (v.repeat ? ' · repeats' : '');
     items.push({src:'Someday', text:v.text, sub, done:!!v.done || rolled, notes:v.notes||'', links:v.links||[], photos:(v.photos||[]).length, act:{k:'todo', id:d.id, repeat:v.repeat||'', due:v.due||'', prevDue:v.prevDue||''}}); });
   // Our Budget: bills due in the next 3 days (shared)
   const bb = await safeGet(()=>getDocs(collection(db,'households',HOUSEHOLD,'budget_bills')));
   const in3 = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()+3));
-  (bb ? bb.docs : []).map(d=>({...d.data(), id:d.id})).filter(b=>(b.due && b.due<=in3) || b.paidOn===t).sort((a,b)=>(a.due||'').localeCompare(b.due||'')).forEach(b=>{
+  (bb ? bb.docs : []).map(d=>({...d.data(), id:d.id})).filter(b=>(b.due && b.due<=t) || b.paidOn===t).sort((a,b)=>(a.due||'').localeCompare(b.due||'')).forEach(b=>{
     const paid = b.paidOn===t, dd = new Date(b.due+'T00:00:00'), when = b.due<t ? 'overdue' : b.due===t ? 'due today' : 'due '+WD[dd.getDay()];
     items.push({src:'Budget', text:`💸 ${b.name}${b.amount?' · $'+(+b.amount).toLocaleString('en-AU'):''}`, sub: paid ? 'Paid ✓ · rolled on to the next one' : 'Our Budget · '+when, done:paid, act:{k:'bill', id:b.id, due:b.due||'', freq:b.freq||'yearly', prevDue:b.prevDue||''}}); });
   // Garden: this week's and this month's jobs
@@ -1033,6 +1059,10 @@ async function loadTodos(){
     // Garden plan: one-off jobs from their month until ticked
     (gp ? gp.docs : []).map(d=>({id:d.id, ...d.data()})).filter(v=>v.when && v.when<=mk && (!v.done || v.doneMonth===mk)).sort((a,b)=>a.when.localeCompare(b.when)).forEach(v=>items.push({src:'Garden', text:`${v.kind?v.kind+': ':''}${v.text}`, sub: v.when<mk ? 'Garden plan · carried over' : 'Garden plan', done:!!v.done, act:{k:'gplan', id:v.id}}));
   }
+  // Garden jobs aren't for a set day, so they become one line instead of many rows (asked 22 Dec 2026)
+  { const gi = items.filter(x=>x.src==='Garden'), left = gi.filter(x=>!x.done).length;
+    if(gi.length){ for(let i=items.length-1;i>=0;i--) if(items[i].src==='Garden') items.splice(i,1);
+      window.__gardenLine = left ? `🌿 ${left} garden job${left>1?'s':''} for this week and month · <a href="./garden/">open the Garden</a>` : ''; } else window.__gardenLine = ''; }
   // Move well: today's workout (private)
   try{
     const [mst, mlogs] = await Promise.all([safeGet(()=>getDoc(pv('move_meta','state'))), safeGet(()=>getDocs(query(pcol('move_logs'), where('date','==',t))))]);
@@ -1088,6 +1118,8 @@ async function loadTodos(){
   if(!window.gardenOn && !window.hiddenSrc.includes('Garden')) window.hiddenSrc = [...window.hiddenSrc, 'Garden'];
   todoAll = items.slice();
   for(let i=items.length-1;i>=0;i--) if(window.hiddenSrc.includes(items[i].src)) items.splice(i,1);
+  if(earlier) note = (note ? note + ' · ' : '') + `📋 ${earlier} task${earlier>1?'s':''} from earlier days ${earlier>1?'are':'is'} waiting in your <a href="./todo/">Someday list</a>. Give ${earlier>1?'them':'it'} a new day when you’re ready.`;
+  if(window.__gardenLine && !window.hiddenSrc.includes('Garden')) note = (note ? note + ' · ' : '') + window.__gardenLine;
   if(oldShared) note = (note ? note + ' · ' : '') + `${oldShared} item${oldShared>1?'s':''} from the old shared list can be moved to your private list. <button onclick="DASH.moveShared(this)">Move them to my list</button>`;
   todoItems = items;
   showTodos({status:'ready', items, note, gBanner, open:{}, routineCount: routineList.length}); showRoutines(routineList, routinesOpen);
@@ -1135,7 +1167,7 @@ async function quickAdd(){
   const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
   const freq = (document.getElementById('todo-rep')||{}).value || 'none', d = new Date();
   try{
-    if(freq==='none') await setDoc(pv('todo_items', id), {text, priority:'soon', category:'home', time:'30min', added:Date.now(), done:0});
+    if(freq==='none') await setDoc(pv('todo_items', id), {text, priority:'soon', category:'home', time:'30min', due:isoDate(new Date()), added:Date.now(), done:0});   // jotted on the dashboard = for today
     else await setDoc(pv('routines', id), {text, freq, day:d.getDay(), date:d.getDate(), month:d.getMonth()+1, start:isoDate(d), added:Date.now(), doneOn:''});
     const sel = document.getElementById('todo-rep'); if(sel) sel.value = 'none';
     loadTodos();
