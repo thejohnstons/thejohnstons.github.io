@@ -414,7 +414,7 @@ function withIds(prefix, list){ return list.map((x,i)=>({id: x.id || `${prefix}$
 let updateTried = false;
 function maybeUpdate(){
   if(updateTried || S.demo || !Object.keys(COLS).every(k=>S.loaded[k])) return;
-  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).then(()=>applyUpdateK()).then(()=>applyUpdateL()).catch(()=>{}); importFromHash();
+  updateTried = true; applyUpdate().then(()=>applyUpdateB()).then(()=>applyUpdateC()).then(()=>applyUpdateD()).then(()=>applyUpdateE()).then(()=>applyUpdateF()).then(()=>applyUpdateG()).then(()=>applyUpdateH()).then(()=>applyUpdateI()).then(()=>applyUpdateJ()).then(()=>applyUpdateK()).then(()=>applyUpdateL()).then(()=>applyUpdateM()).catch(()=>{}); importFromHash();
 }
 async function seedDefaults(){
   // Writes the starting data the first time only. A marker stops it ever running again.
@@ -1067,6 +1067,152 @@ async function applyUpdateL(){
   b.set(doc(db, ...base(), 'garden_meta', UPDATE_L.id), {at:Date.now()});
   await b.commit();
 }
+/* ---------------- December 2026 update, part 9 (update M, 28 Dec): the side garden as it is now ----------------
+   From Thea's photos and messages 18–28 Dec: the herb bed in the old fairy garden, thyme/creeper/empty troughs,
+   pink hydrangea out the front, lime pot by the front door, rosemary and mint moved, lavender and billy buttons gone,
+   chrysanthemums still to come, plus herb replanting, dividing/renewing, raised-bed lead-up and cherry blossom jobs.
+   Runs once. Skips anything already there, never touches ticked jobs, and only rewrites notes that are still the app's own. */
+const UPDATE_M = {
+  id:'update-2026-12i',
+  spots: [
+    {id:'HB', code:'HB', name:'Herb bed (the old fairy garden)', area:'side', kind:'bed', note:'Against the grey fence, hot afternoon sun. Planted 19 Dec 2026: parsley, coriander, basil, dill, chives and Thomas’s dwarf sunflower. The cherry blossom goes here in winter 2027.', order:10.5},
+    {id:'FE', code:'FE', name:'Front-yard pots, east side', area:'front', kind:'pot', note:'On the tiles, sunrise side: mostly shade with 2–4 hours of morning sun. Pink hydrangea, and the astilbe next to it in autumn.', order:1.7},
+    {id:'MP', code:'MP', name:'Mint pot', area:'side', kind:'pot', note:'White pot with a saucer next to the kids’ mud and water play table, by the grey fence.', order:10.6},
+    {id:'RP', code:'RP', name:'Rosemary pot', area:'side', kind:'pot', note:'Terrazzo pot with a saucer next to trough T3, by the downpipe.', order:9.5}
+  ],
+  spotEdits: {
+    P1:{name:'Big pot (by the front door)', area:'front', note:'The old feverfew pot, now out the front by the front door (sunny). For the makrut lime.', order:1.6},
+    P2:{note:'Ribbed white cylinder in the corner: Dahlia Sunny Reggae, 2 seedlings (the pot is 50 cm+, so both stay)'},
+    P3:{name:'Medium white cylinder pot', area:'front', note:'By the bay window next to the wooden bench (sunny): Fama scabiosa', order:1.85},
+    P4:{name:'Old hyacinth pot (left)', note:'In the corner: a tiny Fama scabiosa seedling'},
+    P5:{name:'Old hyacinth pot (right)', note:'In the corner: oregano (kept away from the kids’ watering). Has a saucer: tip out standing water.'},
+    T1:{note:'Thyme (transplanted 19 Dec 2026). Autumn: Scabiosa Pink Mist alongside it.'},
+    T2:{note:'The little creeper (cleaned out 26 Dec 2026)'},
+    T3:{note:'Empty for now, next to the rosemary pot by the downpipe. Autumn 2027: a compact alstroemeria.'}
+  },
+  cornerOld:'Bright shade corner (white walls)', cornerNew:'Corner by the white brick walls: late-afternoon sun in summer, shadier in winter',
+  herbs: [
+    ['Parsley','#5E9E4F','Evenly moist; don’t let it dry out','Lasts about a year before going to seed: plant fresh seedlings in March, and replace any plant going to seed.'],
+    ['Coriander','#7DB36A','Evenly moist','Bolts in heat. Sow a pinch every 3–4 weeks in the cooler months (slow-bolt types last longer).'],
+    ['Basil','#6FA35A','Evenly moist; often in heat','Pinch off flower spikes. Pick it all before the cold: the first frost kills it. Kids’ watering patrol.'],
+    ['Dill','#9CC27A','Evenly moist','Annual; bolts in heat. Sow again in March and September.'],
+    ['Chives','#6B9E5A','Evenly moist','Perennial. Cut to 2–3 cm to refresh. Divide every 3 years. Toxic to dogs (an allium): keep the dog out of the bed.']
+  ],
+  plantsNew: [
+    {name:'Dwarf sunflower', variety:'Thomas’s (multi-headed)', spot:'HB', type:'Annual', status:'Flowering', from:12, to:3, colour:'#F4C430', planted:'19 December 2026', sun:'Full sun', water:'Regularly; kids’ watering patrol', picking:'Cut when the petals are just lifting off the centre', vase:'About a week', notes:'In the middle of the herb bed, in the ground. Finishes around February–March: save the seeds with Thomas (or leave a head for the birds), then pull it out to make room for the cherry blossom.'},
+    {name:'Oregano', variety:'', spot:'P5', type:'Herb', status:'Growing', from:0, to:0, colour:'#7E9C6A', sun:'Full sun', water:'Little: let it dry out between waterings (a dry-lover)', notes:'Pot has a saucer: tip out standing water. Divide every 3–4 years as new shoots appear in spring. Toxic to dogs (ASPCA list).', care:{spring:'Trim back the old stems as new growth starts', summer:'Pick often; trim after flowering', autumn:'A light tidy', winter:'Little to do'}},
+    {name:'Hydrangea', variety:'pink, in a pot', spot:'FE', type:'Shrub', status:'Growing', from:11, to:2, colour:'#F2A7C3', planted:'19 December 2026 (bought 18 December)', sun:'Mostly shade with 2–4 hours of morning sun', water:'Never let it dry out; pots dry fast in heat', picking:'Pick mature heads that feel slightly papery', vase:'About a week', notes:'Premium potting mix only (no compost, not azalea mix). Keep it pink with Yates Hydrangea Pinking Liquid Lime & Dolomite, 25 ml per 5 L, at planting, in spring and through the season: don’t overdo it (aim for pH about 6.0–6.2). Keep the pot on feet: run-off can stain the tiles. Mulch the top. Toxic to dogs.', care:{spring:'Pinking liquid lime & dolomite plus a balanced liquid feed (no aluminium sulphate)', summer:'Water deeply, every day in heat; shade it on scorching days', autumn:'Leave the old heads on for frost protection', winter:'Prune to the first fat pair of buds in July–August'}},
+    {name:'Cherry blossom tree', variety:'Prunus ‘Kanzan’ or a similar large variety (6–8 m)', spot:'HB', type:'Tree', status:'Wish list', wish:true, from:9, to:10, colour:'#F6B6C9', sun:'Full sun', water:'Deep watering while it establishes (first 2 summers)', notes:'A big one for real shade: Kanzan is double pink with a wide umbrella canopy. Keep it 4–5 m from the house and fences. Goes where Thomas’s sunflower is now; bare-root season is June–July. As it grows the bed underneath turns to dappled shade: move sun-lovers out and underplant with hydrangeas, hellebores and callas. Leaves, seeds and stems are toxic to dogs.', care:{spring:'Enjoy the blossom; prune only after flowering', summer:'Deep water while establishing', autumn:'Rake the leaves', winter:'Plant bare-root in June–July'}},
+    {name:'Little creeper', variety:'small round lime leaves (maybe creeping Jenny; ID to confirm)', spot:'T2', type:'Perennial', status:'Growing', from:0, to:0, colour:'#A8C66C', sun:'Sun', water:'Keep it from drying right out', notes:'Mounded mat in trough T2; centre cleaned out 26 Dec 2026.'}
+  ],
+  picking: [
+    ['Zinnia','Cut only when fully open (they don’t open further in the vase) and the stem passes the wiggle test. Cut low, just above a leaf pair, early in the morning.'],
+    ['Carnations','Cut when half to fully open. On stems with several buds, snip just the open flower’s side stem and leave the tight green buds (buds already showing colour can open in a vase).'],
+    ['Baby’s breath','Cut when about half the tiny flowers are open']
+  ],
+  yearly: [
+    [2,'Care','Herb bed: pull out coriander and dill that have gone to seed (save a few seed heads first)'],
+    [3,'Sow','Sow dill and a pinch of coriander for autumn and winter'],
+    [3,'Plant','Plant fresh parsley seedlings for winter (parsley lasts about a year before going to seed)'],
+    [4,'Care','Basil: pick it all before the cold; it dies with the first frost'],
+    [9,'Sow','Sow dill for spring'],
+    [3,'Prune','Lavender: light tidy trim to shape before winter (green growth only)'],
+    [3,'Care','Carnations: every 3–4 years, once woody, take cuttings from non-flowering shoots (or layer a low shoot) to replace the old plant: they don’t divide well'],
+    [3,'Care','Rosemary and thyme (and lavender once planted): take a few 8–10 cm cuttings as back-ups for when the old plants get woody'],
+    [4,'Care','Alstroemeria: every 3–4 years once crowded, divide after flowering (dig deep for the fleshy roots)'],
+    [7,'Care','Calla lilies: every 3–4 years, lift and divide crowded clumps while dormant'],
+    [7,'Care','Potted hydrangeas (and the lime): repot every 2–3 years, a size up or fresh mix'],
+    [8,'Care','Dahlia pot: every 2–3 years, tip out, divide the tubers and replant the best ones in fresh mix'],
+    [9,'Care','Divide crowded clumps every 3–4 years as new shoots appear: echinacea, Fama scabiosa, chrysanthemums, astilbe, oregano'],
+    [9,'Care','Scabiosa Pink Mist: every 2–3 years, take basal cuttings from new shoots to renew it'],
+    [9,'Care','Mint pot: every 1–2 years, tip out, cut the root mass in half and replant one piece in fresh mix']
+  ],
+  yearlyChange: [['Blue hydrangea pot: start blueing tonic (aluminium sulphate) and a low-phosphorus feed', 'Pink hydrangea pot: apply pinking liquid lime & dolomite and start a balanced liquid feed (no aluminium sulphate)']],
+  plan: [
+    ['2027-01','Plan','Raised bed (mid-January): re-read the Annual Raised Bed Plans doc, re-measure the tiled spot in front of the bay window, and check the tiles sit on a concrete slab'],
+    ['2027-01','Buy','Raised bed: write the materials list and price it (140×45 boards, H3 posts, 70×35 slats, 20 mm packers, geotextile, plastic liner, exterior screws, white exterior paint) at Bunnings and a timber yard'],
+    ['2027-02','Buy','Raised bed (early February): buy the timber, hardware and paint'],
+    ['2027-02','Plant','Raised bed: paint 2 coats (inside and out) and let it cure about a week before lining and filling'],
+    ['2027-03','Buy','Raised bed: order about 0.7 m³ of raised-bed soil mix for delivery the week you fill it'],
+    ['2027-03','Buy','Cherry blossom: choose a large shade-giving variety (e.g. Prunus ‘Kanzan’, 6–8 m) and pre-order bare-root from a nursery catalogue; check there’s 4–5 m clearance from the house and fences'],
+    ['2027-03','Plant','Pull Thomas’s finished sunflower (save some seeds with him, or leave a head for the birds) to free the spot for the cherry blossom'],
+    ['2027-03','Care','Peonies: if they’re still scorching, consider moving them to a morning-sun, afternoon-shade spot (autumn is the only time to move them)'],
+    ['2027-06','Plant','Buy and plant the cherry blossom (bare-root season June–July; it usually reaches nurseries late May–June). Check for pipes and cables first (Before You Dig), soak the roots 2 hours, plant at the same depth, stake, water in']
+  ],
+  planChange: [
+    ['Troughs: pick and hang-dry the best billy button and statice flowers, then pull both out and replant (T1 Scabiosa Pink Mist, T2 a compact alstroemeria)', ['2027-04','Plant','Plant a compact alstroemeria (e.g. Inticancha) in trough T3, and Scabiosa Pink Mist in T1 alongside the thyme (billy buttons and statice already pulled, December 2026)']],
+    ['Plant the astilbe in pot P5 (Bunnings 140 mm assorted astilbe, about $14.95); keep the mix evenly moist', ['2027-04','Plant','Plant astilbe in a new pot on the front-yard east (morning-sun) side next to the pink hydrangea; keep the mix evenly moist']]
+  ],
+  planDone: ['Fairy garden (front, mostly afternoon sun): pull out the English daisies and plant long-lived herbs instead, such as thyme, sage and rosemary'],
+  planRemove: ['Plant the blue mophead hydrangea in big pot P1: azalea/camellia potting mix, water in well (the pot stays empty until then)']
+};
+function updateMItems(){
+  const low = x => String(x||'').toLowerCase(), live = p => p.status !== 'Finished for now';
+  const spots = UPDATE_M.spots.filter(x => !S.spots.some(y => y.id === x.id || y.code === x.code));
+  const spotEd = [];
+  S.spots.forEach(sp => { let e = UPDATE_M.spotEdits[sp.code] ? {...sp, ...UPDATE_M.spotEdits[sp.code]} : null;
+    const cur = e || sp; if(cur.note === UPDATE_M.cornerOld) e = {...cur, note:UPDATE_M.cornerNew};
+    if(e) spotEd.push(e); });
+  const plants = [], add = [], remove = [];
+  const edit = (p, ch) => { const i = plants.findIndex(x => x.id === p.id); if(i >= 0) plants[i] = {...plants[i], ...ch}; else plants.push({...p, ...ch}); };
+  const cur = p => plants.find(x => x.id === p.id) || p;
+  const has = n => S.plants.some(p => low(p.name) === low(n) && live(p));
+  // Herb bed: move the herb pots' parsley/coriander/basil into the bed, or add them
+  UPDATE_M.herbs.forEach(([name, colour, water, notes]) => {
+    const p = S.plants.find(x => low(x.name) === name.toLowerCase() && live(x) && x.spot !== 'HB');
+    if(p && (p.spot === 'BP' || p.spot === '' || p.spot === 'P5')) edit(p, {spot:'HB', status:'Growing', planted:'19 December 2026 (herb bed)', water, notes:[p.notes, notes].filter(Boolean).join(' ')});
+    else if(!S.plants.some(x => low(x.name) === name.toLowerCase() && live(x) && x.spot === 'HB'))
+      add.push({id:'pm-'+name.toLowerCase(), name, variety:'', spot:'HB', type:'Herb', status:'Growing', from:0, to:0, colour, planted:'19 December 2026', sun:'Full sun', water, notes});
+  });
+  UPDATE_M.plantsNew.forEach((x, i) => { if(!S.plants.some(p => low(p.name) === low(x.name) && (x.name !== 'Hydrangea' || /pink/i.test(p.variety||'')) && live(p))) add.push({id:'pm'+String(i+1).padStart(2,'0'), ...x}); });
+  S.plants.forEach(p => { const n = low(p.name);
+    if(n === 'thyme' && p.spot !== 'ST' && live(p)) edit(p, {spot:'T1', water:'Little: let it dry out (a dry-lover); water only when dry', notes:[p.notes, 'Transplanted into trough T1 on 19 December 2026. Replace every 3–4 years once woody.'].filter(Boolean).join(' ')});
+    if(n === 'rosemary' && live(p)) edit(p, {spot:'RP', water:'Only when dry 3–5 cm down', notes:[p.notes, 'Harvest sprigs any time: soft green tips, never more than a third at once, never into bare wood.'].filter(Boolean).join(' ')});
+    if(n === 'mint' && live(p)) edit(p, {spot:'MP', water:'Keep moist (thirsty); kids’ watering patrol'});
+    if(n === 'lavender' && p.status !== 'Wish list' && live(p)) edit(p, {status:'Finished for now', notes:[p.notes, 'Old woody potted lavender removed December 2026, not replanted. Lavender goes in the front garden later.'].filter(Boolean).join(' ')});
+    if((n === 'billy buttons' || n === 'statice') && /^T\d$/.test(p.spot||'') && live(p)) edit(p, {status:'Finished for now', notes:[p.notes, 'Pulled out December 2026.'].filter(Boolean).join(' ')});
+    if(/english dais/.test(n) && live(p)) edit(p, {status:'Finished for now', notes:[p.notes, 'Pulled out 19 December 2026 for the herb bed.'].filter(Boolean).join(' ')});
+    if(n === 'creeper' && p.spot === 'BP' && live(p)) remove.push(p);   // it's the "Little creeper" in trough T2 (added above if missing)
+    if(n === 'alstroemeria' && p.status === 'Wish list' && p.spot === 'T2') edit(p, {spot:'T3', notes:'Autumn 2027: a compact alstroemeria (e.g. Inticancha) in trough T3 (T2 has the little creeper).'});
+    if(n === 'hydrangea' && p.status === 'Wish list' && p.spot === 'P1' && /blue/i.test(p.variety||'')) remove.push(p);
+    if(n === 'astilbe' && p.status === 'Wish list') edit(p, {spot:'FE', notes:[p.notes, 'Autumn 2027: in a new pot next to the pink hydrangea (front-yard east side, morning sun).'].filter(Boolean).join(' ')});
+    if(n === 'lemon or lime tree' && p.status === 'Wish list') edit(p, {name:'Makrut lime', variety:'Kaffir/makrut lime', spot:'P1', type:'Tree', sun:'Full sun', water:'Regularly in summer', notes:'In big pot P1 by the front door. If it’s already planted, change the status to Growing. Citrus potting mix; citrus fertiliser spring to autumn; frost-tender when young; thorny (careful with the kids); citrus is toxic to dogs.'});
+    if(n === 'chrysanthemum' && /Eumundi/i.test(p.notes||'')) edit(p, {status:'Wish list', notes:[(p.notes||'').replace(/\s*Change the status to Growing once it’s planted\.?/, ''), 'Not here yet: Eumundi are growing them on a little first (delivery expected around mid-January, to confirm). Change the status to Growing once planted; pinching and staking start then.'].filter(Boolean).join(' ')});
+    if(n === 'dahlia' && p.spot === 'P2' && /thin to the 1 strongest seedling/i.test(p.notes||'')) edit(p, {notes:'Two seedlings kept (the pot is 50 cm+). Pinch the centre tip at about 30 cm (above the 3rd or 4th leaf pair) and stake both.'});
+    if(n === 'peonies' && p.status !== 'Wish list') edit(p, {water:'Deep water only when the soil is dry 5 cm down (every 2–3 days in heat; daily only at 35°C+). Keep compost and mulch 5–10 cm off the crowns.', notes:[p.notes, 'Herbaceous: dies back in autumn and returns bigger each spring; takes 2–3 years to flower. Temporary afternoon shade on 32°C+ days. Don’t divide or move them (only after 10+ years if flowering drops, in March–April).'].filter(Boolean).join(' ')});
+    if(n === 'calla lilies') edit(p, {water:'Thirsty in heat (not dry-tolerant): keep moist while growing; stop when the leaves yellow', notes:[p.notes, 'Outer leaves yellowing in summer is age and heat. Keep fertiliser granules a few cm off the stems.'].filter(Boolean).join(' ')});
+    if((n === 'star jasmine' || n === 'creeping fig') && !p.spot) edit(p, {spot:'BG'});
+    if(/gypsophila/.test(n) || /snowflake/i.test(p.variety||'')) edit(p, {notes:[cur(p).notes, 'Don’t divide it (deep taproot).'].filter(Boolean).join(' ')});
+    const pk = UPDATE_M.picking.find(([nm]) => low(nm) === n); if(pk && live(p)) edit(p, {picking:pk[1]});
+  });
+  const haveY = new Set((S.yearly||[]).map(y => +y.month+'|'+low(y.text)));
+  const yearly = UPDATE_M.yearly.map(([month,kind,text],i) => ({id:'ym'+String(i+1).padStart(2,'0'), month, kind, text})).filter(y => !haveY.has(y.month+'|'+low(y.text)));
+  const yearlyEd = (S.yearly||[]).filter(y => UPDATE_M.yearlyChange.some(([o]) => y.text === o)).map(y => ({...y, text:UPDATE_M.yearlyChange.find(([o]) => y.text === o)[1]}));
+  const plan = S.plan || [], lowP = new Set(plan.map(x => low(x.text)));
+  const planAdd = UPDATE_M.plan.map(([when,kind,text],i) => ({id:'pm'+String(i+1).padStart(2,'0')+'p', when, kind, text})).filter(x => !lowP.has(low(x.text)) && !(/sunflower/i.test(x.text) && plan.some(y => /sunflower/i.test(y.text))));
+  const planEd = [], planDel = [];
+  plan.forEach(x => { if(x.done) return;
+    const c = UPDATE_M.planChange.find(([o]) => x.text === o); if(c){ const [when,kind,text] = c[1]; planEd.push({...x, when, kind, text}); }
+    if(UPDATE_M.planDone.includes(x.text)) planEd.push({...x, done:true, doneMonth:'2026-12'});
+    if(UPDATE_M.planRemove.includes(x.text)) planDel.push(x); });
+  return {spots, spotEd, plants, add, remove, yearly, yearlyEd, planAdd, planEd, planDel};
+}
+async function applyUpdateM(){
+  const u = updateMItems();
+  const swap = (arr, x) => { const i = arr.findIndex(y => y.id === x.id); if(i >= 0) arr[i] = x; };
+  if(S.demo){ S.spots.push(...u.spots); u.spotEd.forEach(x => swap(S.spots, x)); u.plants.forEach(x => swap(S.plants, x)); S.plants = S.plants.filter(p => !u.remove.includes(p)); S.plants.push(...u.add);
+    S.yearly.push(...u.yearly); u.yearlyEd.forEach(x => swap(S.yearly, x)); S.plan = S.plan.filter(x => !u.planDel.includes(x)); u.planEd.forEach(x => swap(S.plan, x)); S.plan.push(...u.planAdd); return; }
+  const mark = await getDoc(doc(db, ...base(), 'garden_meta', UPDATE_M.id)); if(mark.exists()) return;
+  const b = writeBatch(db);
+  [...u.spots, ...u.spotEd].forEach(({id,...r}) => b.set(docRef('spots',id), r));
+  [...u.plants, ...u.add].forEach(({id,...r}) => b.set(docRef('plants',id), r));
+  u.remove.forEach(p => b.delete(docRef('plants',p.id)));
+  [...u.yearly, ...u.yearlyEd].forEach(({id,...r}) => b.set(docRef('yearly',id), r));
+  [...u.planAdd, ...u.planEd].forEach(({id,...r}) => b.set(docRef('plan',id), r));
+  u.planDel.forEach(x => b.delete(docRef('plan',x.id)));
+  b.set(doc(db, ...base(), 'garden_meta', UPDATE_M.id), {at:Date.now()});
+  await b.commit();
+}
 async function applyUpdate(){
   if(S.demo){ const u=updateItems(); S.spots.push(...u.spots); S.plants.push(...u.plants);
     u.seeds.forEach(x=>{ const i=S.seeds.findIndex(y=>y.id===x.id); S.seeds[i]=x; }); u.spotNotes.forEach(x=>{ const i=S.spots.findIndex(y=>y.id===x.id); S.spots[i]=x; }); S.diary.push(...u.diary); return; }
@@ -1086,7 +1232,7 @@ async function applyUpdate(){
 function startDemo(){
   S.demo=true; S.status='ready'; S.user={email:'demo'};
   S.spots=withIds('s',DEFAULTS.spots); S.plants=withIds('pl',DEFAULTS.plants); S.seeds=withIds('sd',DEFAULTS.seeds); S.diary=withIds('d',DEFAULTS.diary); S.tasks=withIds('t',DEFAULTS.tasks); S.yearly=[]; S.plan=[];
-  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); applyUpdateK(); applyUpdateL(); importFromHash(); render();
+  Object.keys(COLS).forEach(k=>S.loaded[k]=true); applyUpdate(); applyUpdateB(); applyUpdateC(); applyUpdateD(); applyUpdateE(); applyUpdateF(); applyUpdateG(); applyUpdateH(); applyUpdateI(); applyUpdateJ(); applyUpdateK(); applyUpdateL(); applyUpdateM(); importFromHash(); render();
 }
 
 /* ---------------- Rendering ---------------- */

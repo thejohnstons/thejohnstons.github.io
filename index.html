@@ -350,7 +350,7 @@
   .style-pick{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
   .style-pick button[aria-pressed="true"]{text-decoration:none;font-weight:700;color:inherit;cursor:default}
 .gbanner{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#E8F0FE;color:#1F3B66;border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:14px}.gbanner button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;background:#1F3B66;color:#fff;cursor:pointer}
-.gstale{font-size:13.5px;opacity:.75;margin:2px 0 10px} .linkbtn{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.gstale{font-size:13.5px;opacity:.75;margin:2px 0 10px} .gbanner.gold{background:#FFF1C9;color:#5C4300}.gbanner.gold button{background:#5C4300} .gbanner.soft{background:transparent;border:1.5px solid currentColor;opacity:.85;padding:8px 12px}.gbanner.soft button{padding:6px 12px} .gbanner .gauto{flex-basis:100%;font-size:13px} .gbanner .gauto .linkbtn{background:none;color:inherit;padding:0;border-radius:0;font-weight:500} .ti.stale{opacity:.55} .linkbtn{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -701,12 +701,14 @@ function showTodos(st){
   const srcs = ['All', ...Object.keys(SRC_STYLE).filter(k=>items.some(i=>i.src===k))];
   fl.innerHTML = srcs.map(k=>`<button aria-pressed="${filter===k}" onclick="DASH.todoFilter('${k}')">${esc(k)}${k!=='All'?` (${items.filter(i=>i.src===k && !i.done).length})`:''}</button>`).join('');
   const shown = items.filter(i=>(filter==='All' || i.src===filter) && (!i.done || todoState.showDone || i.justDone));
+  const autoLink = localStorage.getItem('jd-redirect-ok') ? '' : `<button class="linkbtn" onclick="DASH.setupAutoGoogle()">Turn on automatic refresh</button>`;
   const gb = todoState.gBanner ? `<div class="gbanner" role="status"><span>🔄 ${esc(todoState.gBanner)}</span><button onclick="DASH.connectCalendar()">Refresh Google</button></div>`
-    : todoState.gStale ? `<p class="gstale" role="status">🔄 ${esc(todoState.gStale)} · <button class="linkbtn" onclick="DASH.connectCalendar()">refresh</button>${localStorage.getItem('jd-redirect-ok') ? '' : ` · <button class="linkbtn" onclick="DASH.setupAutoGoogle()">turn on automatic refresh</button>`}</p>` : '';
+    : todoState.gOld ? `<div class="gbanner gold" role="status"><span>📅 ${esc(todoState.gOld)}</span><button onclick="DASH.connectCalendar()">Refresh Google</button>${autoLink ? `<span class="gauto">${autoLink}</span>` : ''}</div>`
+    : todoState.gStale ? `<div class="gbanner soft" role="status"><span>🔄 ${esc(todoState.gStale)}</span><button onclick="DASH.connectCalendar()">Refresh</button>${autoLink ? `<span class="gauto">${autoLink}</span>` : ''}</div>` : '';
   const left = items.filter(i=>!i.done).length, done = items.filter(i=>i.done).length;
   ct.textContent = items.length ? `${left} left${done?` · ${done} done`:''}` : '';
   list.className = 'todo-list';
-  list.innerHTML = gb + (shown.length ? shown.map((i,n)=>`<div class="ti${i.done?' done':''}"><button class="tk${i.done?' on':''}" aria-pressed="${!!i.done}" aria-label="${i.done?'Untick':'Tick'} ${esc(i.text)}" onclick="DASH.tickTodo(${items.indexOf(i)})">${i.done?'✓':''}</button>
+  list.innerHTML = gb + (shown.length ? shown.map((i,n)=>`<div class="ti${i.done?' done':''}${i.stale?' stale':''}"><button class="tk${i.done?' on':''}" aria-pressed="${!!i.done}" aria-label="${i.done?'Untick':'Tick'} ${esc(i.text)}" onclick="DASH.tickTodo(${items.indexOf(i)})">${i.done?'✓':''}</button>
     <span class="tx">${(i.notes||(i.links||[]).length||i.photos)?`<button class="tx-open" onclick="DASH.toggleTodo(${items.indexOf(i)})" aria-expanded="${!!todoState.open[items.indexOf(i)]}">${esc(i.text)} <span class="tx-more">${[i.notes?'📝':'',(i.links||[]).length?'🔗':'',i.photos?'📷':''].join('')}</span></button>`:esc(i.text)}<span class="sb">${esc(i.sub||'')}</span>
       ${todoState.open[items.indexOf(i)]?`<span class="tx-detail">${i.notes?`<span style="display:block;white-space:pre-wrap">${esc(i.notes)}</span>`:''}${(i.links||[]).map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">🔗 ${esc(l.label||l.url)}</a>`).join('')}${i.photos?`<a href="./todo/">📷 ${i.photos} photo${i.photos===1?'':'s'}: open in the Someday list</a>`:''}</span>`:''}</span><span class="src" style="background:${SRC_STYLE[i.src][0]};color:${SRC_STYLE[i.src][1]}">${esc(i.src)}</span></div>`).join('')
     : `<p class="msg">${filter==='All'?(items.length?'All done for today. Well done! 🎉':'Nothing to do today. Enjoy!'):'Nothing left here today.'}</p>`);
@@ -1075,7 +1077,7 @@ async function loadTodos(){
     }
   }catch(e){}
   // Google Tasks due today or overdue
-  let note = '', gBanner = ''; todoState.gStale = '';
+  let note = '', gBanner = ''; todoState.gStale = ''; todoState.gOld = '';
   const gItems = [], gPush = it => { items.push(it); gItems.push(it); };
   if(CAL_CLIENT_ID){
     const tok = tokenHasTasks() ? savedToken() : null;
@@ -1101,9 +1103,16 @@ async function loadTodos(){
     } else {
       let cache = null; try{ cache = JSON.parse(localStorage.getItem('jd-gtasks-cache')||'null'); }catch(e){}
       if(cache && cache.items){
-        cache.items.forEach(it => items.push({...it, sub: it.sub==='Due today' && cache.day !== t ? 'Overdue' : it.sub}));
-        const when = new Date(cache.at), sameDay = when.toDateString() === new Date().toDateString();
-        todoState.gStale = `Google Tasks as of ${sameDay ? '' : when.toLocaleDateString('en-AU',{weekday:'short'}) + ' '}${when.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}`;
+        const when = new Date(cache.at), sameDay = cache.day === t;
+        if(sameDay){
+          cache.items.forEach(it => items.push(it));
+          todoState.gStale = `Google Tasks as of ${when.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}. New ones added since won’t show until you refresh.`;
+        } else {
+          // Saved on an earlier day (asked 28 Dec 2026): today's Google Tasks aren't in it, so say so clearly and grey these out
+          const yest = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()-1)), dayName = cache.day === yest ? 'yesterday' : when.toLocaleDateString('en-AU',{weekday:'long'});
+          cache.items.forEach(it => items.push({...it, stale:true, sub:`From ${dayName}’s list`}));
+          todoState.gOld = `These are ${dayName === 'yesterday' ? 'yesterday’s' : dayName + '’s'} Google Tasks. Today’s aren’t showing yet. Tap Refresh Google to bring them in.`;
+        }
       } else gBanner = localStorage.getItem('jd-cal-token') ? 'Tap below to bring in your Google Tasks.' : 'Connect Google to see your Google Tasks here.';
       // Automatic refresh (a quick hop to Google and back) once it's been set up, at most every 45 minutes
       try{ const last = +localStorage.getItem('jd-auto-try') || 0;
